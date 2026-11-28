@@ -114,7 +114,12 @@ export function AddStockModal({ existingTickers, onAddStock, open: controlledOpe
           </Button>
         </DialogTrigger>
       )}
-      <DialogContent closeLabel="Back" className="sm:max-w-lg border-[3px] border-muted-foreground/60">
+      <DialogContent
+        closeLabel="Back"
+        className="sm:max-w-lg border-[3px] border-muted-foreground/60"
+        onPointerDownOutside={(e) => e.preventDefault()}
+        onInteractOutside={(e) => e.preventDefault()}
+      >
         <DialogHeader className="text-left pr-20">
           <DialogTitle>
             {phase === 'search' ? 'Search Stocks Generally' : 'Enter Shares'}

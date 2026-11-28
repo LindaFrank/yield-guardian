@@ -923,7 +923,12 @@ const Index = () => {
 
           {/* Alternative Suggestions Dialog */}
           <Dialog open={replacementDialogOpen} onOpenChange={setReplacementDialogOpen}>
-            <DialogContent className="max-w-lg max-h-[95vh] overflow-y-auto border-[4px] border-gray-500 pb-8" closeLabel="Back to Portfolio">
+            <DialogContent
+              className="max-w-lg max-h-[95vh] overflow-y-auto border-[4px] border-gray-500 pb-8"
+              closeLabel="Back to Portfolio"
+              onPointerDownOutside={(e) => e.preventDefault()}
+              onInteractOutside={(e) => e.preventDefault()}
+            >
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
                   <Sparkles className="w-5 h-5 text-primary" />
@@ -985,6 +990,8 @@ const Index = () => {
             <DialogContent
               className="max-w-3xl max-h-[90vh] overflow-y-auto border-[4px] border-gray-500 pb-8"
               closeLabel="Back to Portfolio"
+              onPointerDownOutside={(e) => e.preventDefault()}
+              onInteractOutside={(e) => e.preventDefault()}
             >
               <DialogHeader className="sr-only">
                 <DialogTitle>Matching Stocks for Your Investment</DialogTitle>
