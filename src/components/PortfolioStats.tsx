@@ -1,6 +1,7 @@
 import { Stock } from '@/types/portfolio';
 import { formatCurrency, formatPercentage, calculateDividendYield } from '@/lib/portfolioUtils';
 import { Wallet, TrendingUp, AlertCircle, Target } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { HelpTooltip } from '@/components/HelpTooltip';
 
@@ -10,6 +11,8 @@ interface PortfolioStatsProps {
   targetYield: number;
   underperformerCount: number;
   helpEnabled?: boolean;
+  /** Cash left over from the last budget-driven purchase, if any. */
+  cashLeftover?: number | null;
 }
 
 const STAT_HELP: Record<string, { text: string; side: 'top' | 'bottom' | 'left' | 'right' }> = {
@@ -31,7 +34,23 @@ const STAT_HELP: Record<string, { text: string; side: 'top' | 'bottom' | 'left' 
   },
 };
 
-export function PortfolioStats({ stocks, sharesMap = {}, targetYield, underperformerCount }: PortfolioStatsProps) {
+interface StatEntry {
+  label: string;
+  value: string;
+  icon: LucideIcon;
+  color: string;
+  subtitle?: string;
+  extraLabel?: string;
+  extraValue?: string;
+}
+
+export function PortfolioStats({
+  stocks,
+  sharesMap = {},
+  targetYield,
+  underperformerCount,
+  cashLeftover,
+}: PortfolioStatsProps) {
   const totalValue = stocks.reduce((sum, s) => {
     const shares = sharesMap[s.ticker] ?? 1;
     return sum + s.currentPrice * shares;
@@ -44,12 +63,17 @@ export function PortfolioStats({ stocks, sharesMap = {}, targetYield, underperfo
     ? (totalDividends / totalValue) * 100
     : 0;
 
-  const stats = [
+  const cashLeftoverText =
+    typeof cashLeftover === 'number' && cashLeftover > 0.005 ? formatCurrency(cashLeftover) : null;
+
+  const stats: StatEntry[] = [
     {
       label: 'Portfolio Value',
       value: formatCurrency(totalValue),
       icon: Wallet,
       color: 'text-foreground',
+      extraLabel: cashLeftoverText ? 'Cash left over from purchase' : undefined,
+      extraValue: cashLeftoverText ?? undefined,
     },
     {
       label: 'Expected Annual Dividends',
@@ -97,8 +121,16 @@ export function PortfolioStats({ stocks, sharesMap = {}, targetYield, underperfo
             <p className={cn('font-mono font-semibold text-xl', stat.color)}>
               {stat.value}
             </p>
-            {'subtitle' in stat && stat.subtitle && (
+            {stat.subtitle && (
               <p className={cn('text-[16px] mt-1', stat.color)}>{stat.subtitle}</p>
+            )}
+            {stat.extraLabel && (
+              <div className="mt-2">
+                <p className="text-[13px] leading-tight text-muted-foreground">{stat.extraLabel}</p>
+                <p className="font-mono text-[15px] font-semibold leading-tight text-foreground">
+                  {stat.extraValue}
+                </p>
+              </div>
             )}
           </div>
         );

@@ -15,6 +15,7 @@ import { feedLabels } from '@/lib/feedLabels';
 import { useNavigate } from 'react-router-dom';
 import { checkDividendStability } from '@/lib/portfolioUtils';
 import { allocateBudget, BudgetMode } from '@/lib/budgetAllocator';
+import { computeCashLeftover } from '@/lib/cashLeftover';
 import { BudgetPlannerCard } from '@/components/BudgetPlannerCard';
 import {
   StockSparklineButton,
@@ -52,13 +53,15 @@ interface EmptyPortfolioProps {
   budgetMode?: BudgetMode;
   /** Render cleanly inside a modal dialog without outer border or window scrolling. */
   inDialog?: boolean;
+  /** Called after a budget-driven purchase with the cash the whole shares couldn't absorb. */
+  onBudgetPurchase?: (leftoverCash: number) => void;
 }
 
 interface EnrichedStock extends Stock {
   computedYield: number;
 }
 
-export function EmptyPortfolio({ onSelectStocks, onSetYield, onAddStock, currentYield = 5.0, onDone, initialStep = 3, existingTickers = [], budgetInput = '', budgetMode = 'even', inDialog = false }: EmptyPortfolioProps) {
+export function EmptyPortfolio({ onSelectStocks, onSetYield, onAddStock, currentYield = 5.0, onDone, initialStep = 3, existingTickers = [], budgetInput = '', budgetMode = 'even', inDialog = false, onBudgetPurchase }: EmptyPortfolioProps) {
   const [step, setStep] = useState(initialStep);
   const navigate = useNavigate();
   const topRef = useRef<HTMLDivElement>(null);
@@ -240,6 +243,7 @@ export function EmptyPortfolio({ onSelectStocks, onSetYield, onAddStock, current
         const shares = parseFloat(sharesMap[stock.ticker]);
         onAddStock?.(stock, shares);
       });
+      onBudgetPurchase?.(computeCashLeftover(parsedBudget, liveTotalAllocated));
       onDone?.();
       return;
     }

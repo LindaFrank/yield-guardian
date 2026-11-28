@@ -25,6 +25,7 @@ import { AddStockModal } from '@/components/AddStockModal';
 import { ImportStocksModal } from '@/components/ImportStocksModal';
 import { EmptyPortfolio } from '@/components/EmptyPortfolio';
 import { BudgetSetupCard } from '@/components/BudgetPlannerCard';
+import { loadCashLeftover, saveCashLeftover, clearCashLeftover } from '@/lib/cashLeftover';
 import type { BudgetMode } from '@/lib/budgetAllocator';
 import { HelpTooltip } from '@/components/HelpTooltip';
 import { HelpIconToggle } from '@/components/HelpIconToggle';
@@ -137,6 +138,18 @@ const Index = () => {
   const openBudgetStockPicker = () => {
     setBudgetStockPickerOpen(true);
   };
+  const cashLeftoverKey = user?.id ?? 'guest';
+  const [cashLeftover, setCashLeftover] = useState<number | null>(null);
+
+  // The change left by the last budget-driven purchase stays visible across reloads.
+  useEffect(() => {
+    setCashLeftover(loadCashLeftover(cashLeftoverKey));
+  }, [cashLeftoverKey]);
+
+  const handleBudgetPurchase = useCallback((leftoverCash: number) => {
+    setCashLeftover(leftoverCash);
+    saveCashLeftover(cashLeftoverKey, leftoverCash);
+  }, [cashLeftoverKey]);
   const [reportGenerating, setReportGenerating] = useState(false);
   const [reportBytes, setReportBytes] = useState<Uint8Array | null>(null);
   const [quickStartOpen, setQuickStartOpen] = useState(false);
@@ -445,6 +458,8 @@ const Index = () => {
     setFindStocksStep(3);
     setReportBytes(null);
     setReplacementDialogOpen(false);
+    setCashLeftover(null);
+    clearCashLeftover(cashLeftoverKey);
     trackEvent('guest_portfolio_reset', {
       category: 'guest',
       label: 'start over',
@@ -776,6 +791,7 @@ const Index = () => {
               }}
               initialStep={showFindStocksFlow ? findStocksStep : 3}
               existingTickers={stocks.map((s) => s.ticker)}
+              onBudgetPurchase={handleBudgetPurchase}
             />
           </section>
         )}
@@ -789,6 +805,7 @@ const Index = () => {
             )}
             targetYield={targetYield}
             underperformerCount={underperformers.length}
+            cashLeftover={stocks.length > 0 ? cashLeftover : null}
           />
         </section>
 
@@ -1022,6 +1039,7 @@ const Index = () => {
                   existingTickers={stocks.map((s) => s.ticker)}
                   budgetInput={budgetInput}
                   budgetMode={budgetMode}
+                  onBudgetPurchase={handleBudgetPurchase}
                 />
               )}
             </DialogContent>
