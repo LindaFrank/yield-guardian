@@ -21,6 +21,7 @@ export type Database = {
           require_invite_code: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           id?: number
           payments_enabled?: boolean
@@ -47,6 +48,7 @@ export type Database = {
           updated_at: string
           uses: number
         }
+        ComputedFields: never
         Insert: {
           code: string
           created_at?: string
@@ -79,6 +81,7 @@ export type Database = {
           message: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -105,6 +108,7 @@ export type Database = {
           source: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           comment: string
           created_at?: string
@@ -136,6 +140,7 @@ export type Database = {
           status: string
           template_name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           error_message?: string | null
@@ -168,6 +173,7 @@ export type Database = {
           transactional_email_ttl_minutes: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           auth_email_ttl_minutes?: number
           batch_size?: number
@@ -196,6 +202,7 @@ export type Database = {
           token: string
           used_at: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -222,6 +229,7 @@ export type Database = {
           symbol: string
           volume: number | null
         }
+        ComputedFields: never
         Insert: {
           close: number
           high?: number | null
@@ -247,21 +255,22 @@ export type Database = {
           id: string
           market_date: string | null
           next_attempt_at: string
-          prices: Json
+          prices: NonNullable<Json>
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           market_date?: string | null
           next_attempt_at?: string
-          prices?: Json
+          prices?: NonNullable<Json>
           updated_at?: string
         }
         Update: {
           id?: string
           market_date?: string | null
           next_attempt_at?: string
-          prices?: Json
+          prices?: NonNullable<Json>
           updated_at?: string
         }
         Relationships: []
@@ -273,6 +282,7 @@ export type Database = {
           started_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           ends_at: string
@@ -294,6 +304,7 @@ export type Database = {
           user_agent: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           occurred_at?: string
@@ -320,6 +331,7 @@ export type Database = {
           user_id: string
           weighted_yield: number | null
         }
+        ComputedFields: never
         Insert: {
           annual_income?: number | null
           id?: string
@@ -356,6 +368,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           age?: number | null
           created_at?: string
@@ -393,6 +406,7 @@ export type Database = {
           user_id: string
           yield_delta: number | null
         }
+        ComputedFields: never
         Insert: {
           from_ticker: string
           id?: string
@@ -430,6 +444,7 @@ export type Database = {
           source: string
           ticker: string
         }
+        ComputedFields: never
         Insert: {
           cached_at?: string
           dividends_cached_at?: string | null
@@ -468,6 +483,7 @@ export type Database = {
           updated_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           cancel_at_period_end?: boolean | null
           created_at?: string | null
@@ -508,6 +524,7 @@ export type Database = {
           metadata: Json | null
           reason: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -531,6 +548,7 @@ export type Database = {
           terms_version: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           accepted_at?: string
           id?: string
@@ -556,6 +574,7 @@ export type Database = {
           path: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           category?: string | null
           event: string
@@ -585,6 +604,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -609,6 +629,7 @@ export type Database = {
           ticker: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           added_at?: string
           id?: string
@@ -636,15 +657,24 @@ export type Database = {
     Functions: {
       accept_terms: { Args: { p_version: string }; Returns: string }
       check_invite_code: { Args: { _code: string }; Returns: boolean }
-      claim_fmp_eod_download: { Args: never; Returns: boolean }
+      claim_fmp_eod_download: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       consume_invite_code: { Args: { _code: string }; Returns: boolean }
       fmp_eod_prices_for: {
         Args: { p_date: string; p_tickers: string[] }
         Returns: Json
       }
-      get_admin_metrics: { Args: never; Returns: Json }
-      get_payments_enabled: { Args: never; Returns: boolean }
-      get_require_invite_code: { Args: never; Returns: boolean }
+      get_admin_metrics: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_payments_enabled: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      get_require_invite_code: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       get_ui_event_metrics: { Args: { _days?: number }; Returns: Json }
       has_active_subscription: {
         Args: { check_env?: string; user_uuid: string }
