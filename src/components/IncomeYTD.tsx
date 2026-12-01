@@ -43,7 +43,7 @@ export function IncomeYTD({ stocks, sharesMap }: IncomeYTDProps) {
           <p className="text-[13px] text-muted-foreground">Paid from January 1 through today.</p>
         </div>
         <div className="rounded-lg border-[3px] border-muted-foreground/40 p-3" data-testid="dividends-bought-today">
-          <p className="text-[14px] font-semibold text-foreground">If you bought these shares today</p>
+          <p className="text-[14px] font-semibold text-foreground">If you bought these shares today and kept them until the end of the calendar year</p>
           <p className="font-mono font-bold text-2xl text-yield-positive">{formatCurrency(boughtToday)}</p>
           <p className="text-[13px] text-muted-foreground">Estimated from today through December 31.</p>
         </div>
