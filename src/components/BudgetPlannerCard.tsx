@@ -40,7 +40,7 @@ export function BudgetSetupCard({
   const hasBudget = Number.isFinite(parsed) && parsed > 0;
 
   const modes: { id: BudgetMode; label: string; hint: string }[] = [
-    { id: 'even', label: 'Even Split', hint: 'Equal portions' },
+    { id: 'even', label: 'Equal starting amounts', hint: 'Per selected stock' },
     { id: 'aggressive', label: 'Aggressive', hint: 'Higher yield' },
     { id: 'conservative', label: 'Conservative', hint: `Near ${targetYield.toFixed(1)}% target` },
   ];
@@ -146,7 +146,7 @@ export function BudgetPlannerCard({
             Investing ${formatMoney(budget)}
           </span>
           <span className="text-xs text-muted-foreground">
-            {mode === 'even' ? 'Even Split' : mode === 'aggressive' ? 'Aggressive' : 'Conservative'}
+            {mode === 'even' ? 'Equal starting amounts' : mode === 'aggressive' ? 'Aggressive' : 'Conservative'}
           </span>
         </div>
       </div>
