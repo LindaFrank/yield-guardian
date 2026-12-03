@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { allocateBudget, BudgetStockInput } from './budgetAllocator';
+import { allocateBudget, sortForBudgetMode, BudgetStockInput } from './budgetAllocator';
 
 const FIVE_STOCKS: BudgetStockInput[] = [
   { ticker: 'NLY', currentPrice: 20, computedYield: 12.0 },
@@ -67,6 +67,33 @@ describe('allocateBudget', () => {
       Math.abs(even.weightedYield - 5.5)
     );
     expect(conservative.totalAllocated).toBeLessThanOrEqual(4500);
+  });
+
+  it('Conservative with a 5% target splits 73.47% / 18.37% / 8.16% across 5%, 5.5% and 6% stocks', () => {
+    const stocks: BudgetStockInput[] = [
+      { ticker: 'SIX', currentPrice: 1, computedYield: 6.0 },
+      { ticker: 'FIVE', currentPrice: 1, computedYield: 5.0 },
+      { ticker: 'FIVEHALF', currentPrice: 1, computedYield: 5.5 },
+    ];
+    const r = allocateBudget(stocks, 10000, 'conservative', 3, 5.0);
+    expect(r.allocations['FIVE']!.portionBudget).toBeCloseTo(7346.94, 2);
+    expect(r.allocations['FIVEHALF']!.portionBudget).toBeCloseTo(1836.73, 2);
+    expect(r.allocations['SIX']!.portionBudget).toBeCloseTo(816.33, 2);
+  });
+
+  it('Conservative lists the stocks closest to the target first; other modes list highest yield first', () => {
+    expect(sortForBudgetMode(FIVE_STOCKS, 'conservative', 5.0).map((s) => s.ticker)).toEqual(['O', 'VZ', 'MO', 'ARCC', 'NLY']);
+    expect(sortForBudgetMode([...FIVE_STOCKS].reverse(), 'aggressive', 5.0).map((s) => s.ticker)).toEqual(['NLY', 'ARCC', 'MO', 'VZ', 'O']);
+    expect(sortForBudgetMode([...FIVE_STOCKS].reverse(), 'even', 5.0).map((s) => s.ticker)).toEqual(['NLY', 'ARCC', 'MO', 'VZ', 'O']);
+  });
+
+  it('Conservative with 3 portions for 5 stocks funds the 3 closest to the target, not the 3 highest yielders', () => {
+    const r = allocateBudget(FIVE_STOCKS, 4500, 'conservative', 3, 5.0);
+    expect(r.allocations['O']!.status).toBe('bought');
+    expect(r.allocations['VZ']!.status).toBe('bought');
+    expect(r.allocations['MO']!.status).toBe('bought');
+    expect(r.allocations['ARCC']!.status).toBe('not_bought');
+    expect(r.allocations['NLY']!.status).toBe('not_bought');
   });
 
   it('flags a stock as cannot_afford when its portion cannot buy 1 whole share', () => {

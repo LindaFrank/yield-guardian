@@ -14,7 +14,7 @@ import { useStockQuotes, useStockHistory } from '@/hooks/useStockData';
 import { feedLabels } from '@/lib/feedLabels';
 import { useNavigate } from 'react-router-dom';
 import { checkDividendStability } from '@/lib/portfolioUtils';
-import { allocateBudget, BudgetMode } from '@/lib/budgetAllocator';
+import { allocateBudget, sortForBudgetMode, BudgetMode } from '@/lib/budgetAllocator';
 import { computeCashLeftover } from '@/lib/cashLeftover';
 import { BudgetPlannerCard } from '@/components/BudgetPlannerCard';
 import {
@@ -102,6 +102,12 @@ export function EmptyPortfolio({ onSelectStocks, onSetYield, onAddStock, current
   );
   const { data: liveStocks, isLoading: livePricesLoading, feed } = useStockQuotes(catalogTickers);
 
+  const parsedBudget = budgetInput.trim() === '' ? 0 : parseFloat(budgetInput);
+  const hasBudget = Number.isFinite(parsedBudget) && parsedBudget > 0;
+  // Only a budget purchase set to Conservative lists closest-to-target first.
+  const listMode: BudgetMode = hasBudget ? budgetMode : 'even';
+  const closestFirst = listMode === 'conservative';
+
   const matchingStocks = useMemo(() => {
     const stocksToUse = marketStocks.map((mock) => {
       const live = liveStocks?.find((l) => l.ticker === mock.ticker);
@@ -118,12 +124,12 @@ export function EmptyPortfolio({ onSelectStocks, onSetYield, onAddStock, current
         stocksToUse.push({ ...live, sector: live.sector || c.sector, computedYield: live.currentYield } as EnrichedStock);
       }
     });
-    return stocksToUse
+    const eligible = stocksToUse
       .filter((s) => s.computedYield >= localYield)
       .filter((s) => isEligibleAlternative(s))
-      .filter((s) => checkDividendStability(s, 2, localYield).status === 'stable')
-      .sort((a, b) => b.computedYield - a.computedYield);
-  }, [localYield, liveStocks]);
+      .filter((s) => checkDividendStability(s, 2, localYield).status === 'stable');
+    return sortForBudgetMode(eligible, listMode, localYield);
+  }, [localYield, liveStocks, listMode]);
 
   const matchingTickers = useMemo(
     () => matchingStocks.map((s) => s.ticker),
@@ -139,8 +145,6 @@ export function EmptyPortfolio({ onSelectStocks, onSetYield, onAddStock, current
     [matchingStocks, selectedTickers]
   );
 
-  const parsedBudget = budgetInput.trim() === '' ? 0 : parseFloat(budgetInput);
-  const hasBudget = Number.isFinite(parsedBudget) && parsedBudget > 0;
   const effectivePortions = selectedStocks.length > 0
     ? Math.max(1, Math.min(portions ?? selectedStocks.length, selectedStocks.length))
     : 0;
@@ -291,6 +295,11 @@ export function EmptyPortfolio({ onSelectStocks, onSetYield, onAddStock, current
                 ? feedLabels(feed).fetching
                 : `${matchingStocks.length} stock${matchingStocks.length !== 1 ? 's' : ''} found — check the ones you want to add`}
             </p>
+            {!livePricesLoading && matchingStocks.length > 0 && closestFirst && (
+              <p className="text-xs text-muted-foreground" data-testid="closest-first-note">
+                Conservative: listed with the yields closest to your {localYield.toFixed(1)}% target first.
+              </p>
+            )}
             {!livePricesLoading && matchingStocks.length > 0 && (
               <p className="text-xs text-muted-foreground">
                 Click any small graph to see 6-month price details.
@@ -451,7 +460,7 @@ export function EmptyPortfolio({ onSelectStocks, onSetYield, onAddStock, current
                   )}
                   {isNotBought && (
                     <p className="text-xs text-muted-foreground mt-2">
-                      Not bought — outside your top {effectivePortions} highest-yielding stock{effectivePortions !== 1 ? 's' : ''}.
+                      Not bought — outside your {effectivePortions} {closestFirst ? 'closest-to-target' : 'highest-yielding'} stock{effectivePortions !== 1 ? 's' : ''}.
                     </p>
                   )}
                   {isCannotAfford && alloc && (

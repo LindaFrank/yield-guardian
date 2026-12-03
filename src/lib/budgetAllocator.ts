@@ -29,10 +29,33 @@ function roundCents(value: number): number {
 }
 
 /**
+ * Order in which stocks are offered and funded for a budget mode:
+ * conservative puts the yields closest to the target first, every other
+ * mode puts the highest yields first.
+ */
+export function sortForBudgetMode<T extends { currentPrice: number; computedYield: number }>(
+  stocks: T[],
+  mode: BudgetMode,
+  targetYield: number
+): T[] {
+  return [...stocks].sort((a, b) => {
+    if (mode === 'conservative') {
+      const da = Math.abs(a.computedYield - targetYield);
+      const db = Math.abs(b.computedYield - targetYield);
+      if (da !== db) return da - db;
+    } else if (b.computedYield !== a.computedYield) {
+      return b.computedYield - a.computedYield;
+    }
+    return a.currentPrice - b.currentPrice;
+  });
+}
+
+/**
  * Allocates a dollar budget into whole shares across picked stocks.
- * - Sorts stocks by highest yield first; if `portions < stocks.length`,
- *   only the top `portions` highest-yielding stocks receive funding and
- *   the rest are marked `not_bought`.
+ * - Ranks stocks with `sortForBudgetMode` (highest yield first, or closest to
+ *   `targetYield` in conservative mode); if `portions < stocks.length`, only
+ *   the top `portions` ranked stocks receive funding and the rest are marked
+ *   `not_bought`.
  * - `even`: equal dollar portions; leftover cash sweeps into extra whole
  *   shares of the highest-yielding affordable active stock.
  * - `aggressive`: weights portions toward higher-yielding stocks (yield^2);
@@ -70,11 +93,10 @@ export function allocateBudget(
     };
   }
 
-  // Highest yield first (tie-break by lower share price for determinism)
-  const ranked = [...stocks].sort((a, b) => {
-    if (b.computedYield !== a.computedYield) return b.computedYield - a.computedYield;
-    return a.currentPrice - b.currentPrice;
-  });
+  // Ranking decides who is funded when portions < stocks. Conservative ranks
+  // by closeness to the target yield; the other modes rank highest yield first.
+  // (tie-break by lower share price for determinism)
+  const ranked = sortForBudgetMode(stocks, mode, targetYield);
 
   const clampedPortions = Math.max(1, Math.min(Math.floor(portions || stocks.length), ranked.length));
   const active = ranked.slice(0, clampedPortions);
@@ -122,15 +144,7 @@ export function allocateBudget(
   });
 
   // Sweep leftover cash into whole shares of active stocks until nothing fits
-  const sweepOrder =
-    mode === 'conservative'
-      ? [...active].sort((a, b) => {
-          const da = Math.abs(a.computedYield - targetYield);
-          const db = Math.abs(b.computedYield - targetYield);
-          if (da !== db) return da - db;
-          return a.currentPrice - b.currentPrice;
-        })
-      : active; // already sorted highest yield first
+  const sweepOrder = active; // already ranked for the mode
 
   let remaining = budget - spent;
   const validSweep = sweepOrder.filter((s) => Number.isFinite(s.currentPrice) && s.currentPrice > 0);
