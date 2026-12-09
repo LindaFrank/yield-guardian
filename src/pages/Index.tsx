@@ -20,6 +20,8 @@ import { UnderperformersList } from '@/components/UnderperformersList';
 import { UnderperformersPanel } from '@/components/UnderperformersPanel';
 import { ReplacementSuggestions } from '@/components/ReplacementSuggestions';
 import { IncomeImpact } from '@/components/IncomeImpact';
+import { ConservativePlan } from '@/components/ConservativePlan';
+import type { ConservativePlan as ConservativePlanResult } from '@/lib/conservativePlan';
 import { IncomeYTD } from '@/components/IncomeYTD';
 import { AddStockModal } from '@/components/AddStockModal';
 import { ImportStocksModal } from '@/components/ImportStocksModal';
@@ -500,6 +502,52 @@ const Index = () => {
     }
   };
 
+  // Alternatives the coordinated Conservative plan may buy: the same vetted
+  // list as a single stock's alternatives, minus anything already owned.
+  const planAlternatives = useMemo(() => {
+    if (underperformers.length === 0) return [];
+    const marketPool = liveMarketStocks.length > 0 ? liveMarketStocks : mockMarketStocks;
+    return suggestReplacements(
+      underperformers[0].stock,
+      marketPool,
+      targetYield,
+      stocks.map((s) => s.ticker),
+    )
+      .filter((c) => !c.alreadyHeld)
+      .map((c) => c.stock);
+  }, [underperformers, liveMarketStocks, targetYield, stocks]);
+
+  const handleApplyConservativePlan = (plan: ConservativePlanResult) => {
+    plan.purchases.forEach((p) => handleAddStock(p.stock, p.shares));
+    plan.sales.forEach((s) => handleSellShares(s.stock.ticker, s.sharesSold));
+    if (plan.leftoverCash > 0.005) {
+      handleBudgetPurchase(Math.round(((cashLeftover ?? 0) + plan.leftoverCash) * 100) / 100);
+    }
+    if (user) {
+      logReplacementEvent({
+        userId: user.id,
+        fromTicker: plan.sales.map((s) => s.stock.ticker).join('+'),
+        toTicker: plan.purchases.map((p) => p.stock.ticker).join('+'),
+        sharesSold: plan.totalSharesSold,
+        sharesBought: plan.purchases.reduce((sum, p) => sum + p.shares, 0),
+        incomeDelta: plan.incomeDelta,
+        yieldDelta: (plan.yieldAfter - plan.yieldBefore) * 100,
+        mode: plan.diversify ? 'conservative-plan-diversified' : 'conservative-plan',
+      });
+    }
+    trackEvent('conservative_plan_applied', {
+      category: 'replacement',
+      label: `${plan.sales.length} sold, ${plan.purchases.length} bought`,
+      userId: user?.id ?? null,
+    });
+    toast({
+      title: 'Portfolio updated',
+      description: `Sold ${plan.totalSharesSold.toLocaleString()} shares and added ${plan.purchases
+        .map((p) => p.stock.ticker)
+        .join(', ')}. Remember to place these trades with your broker.`,
+    });
+  };
+
   const handleSelectUnderperformer = (stock: Stock) => {
 
     trackEvent('alternatives_reviewed', { category: 'replacement', label: stock.ticker, userId: user?.id ?? null });
@@ -819,6 +867,23 @@ const Index = () => {
             )}
           />
         </div>
+
+        {/* Coordinated Conservative plan covering every underperformer */}
+        {!showStockFinder && underperformers.length > 1 && (
+          <section className="mt-8 animate-fade-in" style={{ animationDelay: '250ms' }}>
+            <ConservativePlan
+              underperformers={underperformers}
+              sharesMap={Object.fromEntries(
+                sharesList.map((s) => [s.ticker, s.shares_owned ?? 0]),
+              )}
+              alternatives={planAlternatives}
+              targetYield={targetYield}
+              portfolioValue={portfolioStats.value}
+              portfolioIncome={portfolioStats.income}
+              onApply={handleApplyConservativePlan}
+            />
+          </section>
+        )}
 
         {/* Combined Underperformers + Alternatives panel (above Income Impact) */}
         {!showStockFinder && underperformers.length > 0 && (

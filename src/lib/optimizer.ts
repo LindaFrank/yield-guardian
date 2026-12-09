@@ -141,7 +141,7 @@ function buildRows(
 
 /* ---------- AGGRESSIVE: maximise IncomeDelta with budget Σ P·n ≤ s_Y ---------- */
 
-interface AggressiveSolve {
+export interface AggressiveSolve {
   n: number[];
   income: number;
   cost: number;
@@ -154,7 +154,7 @@ interface AggressiveSolve {
  * (remaining * yield_of_index_i) which is admissible because candidates are
  * sorted by yield desc.
  */
-function solveAggressive(
+export function solveAggressive(
   cands: OptimizerCandidate[],
   budget: number,
   diversify: boolean,
@@ -207,6 +207,26 @@ function solveAggressive(
     return { n: new Array(N).fill(0), income: 0, cost: 0 };
   }
   return { n: bestN, income: bestIncome, cost: bestCost };
+}
+
+/**
+ * Smallest count in 1..total for which `feasible(count)` holds, or null.
+ * Assumes selling more is (almost always) at least as good, so it bisects,
+ * then steps down a few counts to absorb whole-share rounding wobble.
+ */
+export function fewestFeasible(total: number, feasible: (count: number) => boolean): number | null {
+  const max = Math.floor(total);
+  if (max < 1 || !feasible(max)) return null;
+  let lo = 1;
+  let hi = max;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (feasible(mid)) hi = mid;
+    else lo = mid + 1;
+  }
+  let best = hi;
+  for (let step = 0; step < 25 && best > 1 && feasible(best - 1); step++) best--;
+  return best;
 }
 
 /* ---------- CONSERVATIVE: minimise sharesYSold s.t. NewYield_Y >= Y* ---------- */
@@ -275,7 +295,43 @@ function solveConservative(
   type PerCand = { idx: number; sold: number; buy: number; cost: number; income: number };
   const perCand: PerCand[] = [];
 
-  if (usePortfolioTarget) {
+  // Force diversification is a requirement, not a preference: every alternative
+  // in the calculation must receive at least one whole share. So the one-stock
+  // shortcut below is skipped, and we look for the fewest shares of Y whose
+  // proceeds, spread across every alternative, still reach the portfolio target.
+  const mustSpread = diversify && cands.length > 1;
+  if (usePortfolioTarget && mustSpread) {
+    const spread = (sold: number) => solveAggressive(cands, sold * P_Y, true);
+    const sold = fewestFeasible(
+      sharesYHeld,
+      (count) => {
+        const sol = spread(count);
+        return sol.cost > 0 && sol.income - A_Y * count >= requiredDelta - 1e-9;
+      },
+    );
+    if (sold !== null) {
+      const sol = spread(sold);
+      const investmentY = sold * P_Y;
+      const lostIncome = A_Y * sold;
+      const incomeDelta = sol.income - lostIncome;
+      return {
+        status: 'ok',
+        mode: 'conservative',
+        rows: buildRows(cands, sol.n),
+        sharesYSold: sold,
+        investmentY,
+        totalCost: sol.cost,
+        leftoverCash: investmentY - sol.cost,
+        newIncome: sol.income,
+        lostIncome,
+        incomeDelta,
+        newYield: investmentY > 0 ? sol.income / investmentY : 0,
+        newPortfolioYield: ((portfolioIncome as number) + incomeDelta) / (portfolioValue as number),
+      };
+    }
+  }
+
+  if (usePortfolioTarget && !mustSpread) {
     for (let i = 0; i < cands.length; i++) {
       const c = cands[i];
       if (c.A <= 0 || c.P <= 0) continue;
@@ -368,6 +424,16 @@ function solveConservative(
         newPortfolioYield:
           ((portfolioIncome as number) + best.delta) / (portfolioValue as number),
         message: `Selling ${best.sold} shares of ${underperformer.ticker} lifts your portfolio yield to ${reached.toFixed(2)}% — short of your target, but the most efficient partial step. Address the next underperformer to keep moving toward your goal.`,
+      };
+    }
+    if (mustSpread) {
+      return {
+        ...noTrade(
+          underperformer,
+          'conservative',
+          `With Force diversification on, selling ${underperformer.ticker} cannot buy at least one share of every alternative and still raise your income. Turn the switch off, or try Aggressive.`,
+        ),
+        status: 'infeasible',
       };
     }
     return {
