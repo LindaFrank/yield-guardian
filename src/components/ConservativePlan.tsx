@@ -57,6 +57,13 @@ export function ConservativePlan({
   );
 
   const hasTrades = !!plan && plan.sales.length > 0 && plan.purchases.length > 0;
+  const retainedStocks = plan
+    ? underperformers.filter(
+        ({ stock }) =>
+          (sharesMap[stock.ticker] ?? 0) > 0 &&
+          !plan.sales.some(({ stock: soldStock }) => soldStock.ticker === stock.ticker),
+      )
+    : [];
   const mask = (text: string) =>
     isPaid ? text : <span className="inline-block blur-[4px] select-none opacity-70">{text}</span>;
 
@@ -154,6 +161,28 @@ export function ConservativePlan({
                   ))}
                 </div>
               </div>
+
+              {retainedStocks.length > 0 && (
+                <div data-testid="plan-retain-section">
+                  <h4 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider text-muted-foreground mb-2">
+                    <ShieldCheck className="w-4 h-4" /> Retain
+                  </h4>
+                  <div className="rounded-lg border-[3px] border-muted-foreground/40 divide-y divide-border">
+                    {retainedStocks.map(({ stock }) => {
+                      const shares = sharesMap[stock.ticker] ?? 0;
+                      return (
+                        <div key={stock.ticker} className="flex items-center gap-3 p-3 text-sm" data-testid="plan-retain-row">
+                          <span className="font-mono font-semibold w-16">{stock.ticker}</span>
+                          <span className="flex-1">
+                            {shares.toLocaleString()} {shares === 1 ? 'share' : 'shares'}
+                            <span className="block text-[12px] text-muted-foreground">Kept unchanged</span>
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <div>
                 <h4 className="flex items-center gap-1.5 text-sm font-bold uppercase tracking-wider text-yield-positive mb-2">
