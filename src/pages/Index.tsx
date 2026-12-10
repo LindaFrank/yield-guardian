@@ -22,6 +22,7 @@ import { ReplacementSuggestions } from '@/components/ReplacementSuggestions';
 import { IncomeImpact } from '@/components/IncomeImpact';
 import { ConservativePlan } from '@/components/ConservativePlan';
 import type { ConservativePlan as ConservativePlanResult } from '@/lib/conservativePlan';
+import { applyConservativePlan } from '@/lib/applyConservativePlan';
 import { IncomeYTD } from '@/components/IncomeYTD';
 import { AddStockModal } from '@/components/AddStockModal';
 import { ImportStocksModal } from '@/components/ImportStocksModal';
@@ -517,9 +518,46 @@ const Index = () => {
       .map((c) => c.stock);
   }, [underperformers, liveMarketStocks, targetYield, stocks]);
 
-  const handleApplyConservativePlan = (plan: ConservativePlanResult) => {
-    plan.purchases.forEach((p) => handleAddStock(p.stock, p.shares));
-    plan.sales.forEach((s) => handleSellShares(s.stock.ticker, s.sharesSold));
+  const handleApplyConservativePlan = async (plan: ConservativePlanResult) => {
+    let savingStarted = false;
+    try {
+      await applyConservativePlan(plan, tickers.length, {
+        sell: async (sale) => {
+          savingStarted = true;
+          const remaining = Math.max(0, sale.sharesHeld - sale.sharesSold);
+          if (isGuest) {
+            if (remaining > 0) setGuestShareValue(sale.stock.ticker, remaining);
+            else handleRemoveStock(sale.stock.ticker);
+          } else if (remaining > 0) {
+            await updateShares.mutateAsync({ ticker: sale.stock.ticker, shares: remaining });
+          } else {
+            await removeTicker.mutateAsync(sale.stock.ticker);
+          }
+        },
+        buy: async (purchase) => {
+          savingStarted = true;
+          if (isGuest) handleAddStock(purchase.stock, purchase.shares);
+          else await addTicker.mutateAsync({ ticker: purchase.stock.ticker, shares: purchase.shares });
+        },
+      });
+    } catch (error) {
+      toast({
+        title: savingStarted ? 'The plan was not fully saved' : 'Could not update this plan',
+        description: savingStarted
+          ? 'Some holdings may have changed. Review your portfolio before trying again.'
+          : error instanceof Error ? error.message : 'Please review the plan and try again.',
+        variant: 'destructive',
+      });
+      throw error;
+    } finally {
+      if (user) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['user-stocks', user.id] }),
+          queryClient.invalidateQueries({ queryKey: ['user-stocks-shares', user.id] }),
+        ]);
+      }
+      setIncomeDeltaByTicker({});
+    }
     if (plan.leftoverCash > 0.005) {
       handleBudgetPurchase(Math.round(((cashLeftover ?? 0) + plan.leftoverCash) * 100) / 100);
     }

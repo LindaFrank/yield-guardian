@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, Check, Info, ShieldCheck } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { ArrowDownRight, ArrowUpRight, Check, Info, Loader2, ShieldCheck } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -19,7 +19,7 @@ interface ConservativePlanProps {
   targetYield: number;
   portfolioValue: number;
   portfolioIncome: number;
-  onApply: (plan: Plan) => void;
+  onApply: (plan: Plan) => Promise<void>;
 }
 
 const pct = (decimal: number) => formatPercentage(decimal * 100);
@@ -37,6 +37,8 @@ export function ConservativePlan({
   const { isPaid } = usePaidFeatures();
   const [open, setOpen] = useState(false);
   const [diversify, setDiversify] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   const plan = useMemo(
     () =>
@@ -89,7 +91,7 @@ export function ConservativePlan({
         </Button>
       </div>
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(nextOpen) => { if (!savingRef.current) setOpen(nextOpen); }}>
         <DialogContent
           className="max-w-2xl max-h-[92vh] overflow-y-auto border-[4px] border-gray-500 pb-8"
           closeLabel="Back to Portfolio"
@@ -121,6 +123,7 @@ export function ConservativePlan({
               id="plan-diversify-switch"
               checked={diversify}
               onCheckedChange={setDiversify}
+              disabled={saving}
               className="border-[4px] data-[state=unchecked]:border-muted-foreground/60 [&>span]:bg-white"
             />
           </div>
@@ -241,13 +244,24 @@ export function ConservativePlan({
                 <Button
                   className="w-full gap-2"
                   data-testid="conservative-plan-apply"
-                  onClick={() => {
-                    onApply(plan);
-                    setOpen(false);
+                  disabled={saving}
+                  onClick={async () => {
+                    if (savingRef.current) return;
+                    savingRef.current = true;
+                    setSaving(true);
+                    try {
+                      await onApply(plan);
+                      setOpen(false);
+                    } catch {
+                      // The caller shows the save error; keep the review open.
+                    } finally {
+                      savingRef.current = false;
+                      setSaving(false);
+                    }
                   }}
                 >
-                  <Check className="w-4 h-4" />
-                  Update my portfolio with this plan
+                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                  {saving ? 'Updating portfolio…' : 'Update my portfolio with this plan'}
                 </Button>
               ) : (
                 <Button
