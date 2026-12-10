@@ -34,6 +34,37 @@ const base = (over: Partial<ConservativePlanInput> = {}): ConservativePlanInput 
 });
 
 describe('coordinated Conservative plan', () => {
+  for (const diversify of [false, true]) {
+    it(`handles 100 distinct holdings with Force diversification ${diversify ? 'on' : 'off'}`, () => {
+      const holdings = Array.from({ length: 100 }, (_, i) => ({
+        stock: stock(`H${i}`, 100, 3),
+        sharesHeld: 100,
+      }));
+      const alternatives = Array.from({ length: 5 }, (_, i) => stock(`ALT${i}`, 20, 2 - i * 0.1));
+      const plan = buildConservativePlan({
+        underperformers: holdings,
+        alternatives,
+        targetYield: 0.05,
+        portfolioValue: 1000000,
+        portfolioIncome: 30000,
+        diversify,
+      });
+      expect(holdings).toHaveLength(100);
+      expect(plan.status).toBe('ok');
+      expect(plan.incomeAfter).toBeGreaterThanOrEqual(50000);
+      expect(plan.totalCost).toBeLessThanOrEqual(plan.proceeds);
+      expect(plan.sales.every((sale) => sale.sharesSold <= 100)).toBe(true);
+      expect(plan.sales.reduce((sum, sale) => sum + sale.sharesSold, 0)).toBe(plan.totalSharesSold);
+      expect(plan.incomeAfter).toBeCloseTo(30000 - plan.sales.reduce((sum, sale) => sum + sale.incomeLost, 0) + plan.purchases.reduce((sum, purchase) => sum + purchase.income, 0), 6);
+      if (diversify) {
+        expect(plan.purchases).toHaveLength(5);
+        expect(plan.purchases.every((purchase) => purchase.shares >= 1)).toBe(true);
+      } else {
+        expect(plan.totalSharesSold).toBe(2858);
+      }
+    }, 30000);
+  }
+
   it('sells the fewest shares that reach the portfolio target and leaves the rest alone', () => {
     // Each X share sold buys 3 Z: +$6.00 − $1.80 = +$4.20. 34 shares → +$142.80 (33 → $138.60, short).
     const plan = buildConservativePlan(base());
