@@ -1,5 +1,6 @@
 import { Stock, StockAnalysis, StabilityStatus, ReplacementCandidate } from '@/types/portfolio';
 import { isEligibleAlternative } from './alternativeSafeguards';
+import { compareBuyFlagFirst } from './buyFlag';
 
 export function calculateDividendYield(stock: Stock): number {
   return (stock.annualDividend / stock.currentPrice) * 100;
@@ -153,9 +154,11 @@ export function suggestReplacements(
         alreadyHeld,
       };
     })
-    // Prefer diversification: new tickers first, then add-more options. Within each
-    // group, order by yield descending so the highest-yield candidate is on top.
+    // BUY-flagged stocks come first so a qualifying candidate is not cut from
+    // the five fresh picks. Then prefer new tickers and order by yield.
     .sort((a, b) => {
+      const buyFlagOrder = compareBuyFlagFirst(a.stock, b.stock);
+      if (buyFlagOrder !== 0) return buyFlagOrder;
       if (!!a.alreadyHeld !== !!b.alreadyHeld) return a.alreadyHeld ? 1 : -1;
       return b.yield - a.yield;
     });

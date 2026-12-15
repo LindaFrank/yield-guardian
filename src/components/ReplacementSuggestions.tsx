@@ -29,6 +29,7 @@ import {
   type ChartStockInfo,
 } from '@/components/StockPriceChart';
 import { cn } from '@/lib/utils';
+import { BUY_FLAG_MAX_ABOVE_52_WEEK_LOW, isNear52WeekLow, sortBuyFlagFirst } from '@/lib/buyFlag';
 import { toast } from 'sonner';
 
 
@@ -632,9 +633,15 @@ export function ReplacementSuggestions({
           </p>
         )}
         {(() => {
-          const baseRows = displayRows
-            ? [...displayRows]
-            : candidates.map((c) => ({ stock: c.stock, shares: 0, cost: 0, income: 0 }));
+          const resultRows = new Map((displayRows ?? []).map((row) => [row.stock.ticker, row]));
+          const baseRows = candidates.map((candidate) =>
+            resultRows.get(candidate.stock.ticker) ?? {
+              stock: candidate.stock,
+              shares: 0,
+              cost: 0,
+              income: 0,
+            },
+          );
 
           // Conservative mode: show all candidates (up to 5), ordered ascending by yield
           // so the stocks closest to the user's target appear first.
@@ -646,7 +653,8 @@ export function ReplacementSuggestions({
             });
           }
 
-          return baseRows;
+          // The BUY flag changes display order only, never either strategy's math.
+          return sortBuyFlagFirst(baseRows);
         })().map((row, idx) => {
           // Find matching candidate metadata for display badges
           const meta = candidates.find((c) => c.stock.ticker === row.stock.ticker);
@@ -656,8 +664,9 @@ export function ReplacementSuggestions({
           const alreadyHeld = meta?.alreadyHeld ?? false;
 
           // Hide rows where solver picked 0 unless diversification is on,
-          // EXCEPT in conservative mode where we always show all candidates.
-          if (displayRows && row.shares === 0 && !diversify && mode !== 'conservative') return null;
+          // EXCEPT in conservative mode and for BUY-flagged alternatives,
+          // which stay visible at the top even when they are not the Smart pick.
+          if (displayRows && row.shares === 0 && !diversify && mode !== 'conservative' && !isNear52WeekLow(row.stock)) return null;
 
           return (
             <div
@@ -687,6 +696,17 @@ export function ReplacementSuggestions({
                   )}>
                     {formatPercentage(yieldVal)}
                   </span>
+                  {isNear52WeekLow(row.stock) && (
+                    <Badge
+                      variant="outline"
+                      data-testid={`buy-flag-${row.stock.ticker}`}
+                      className="text-[12px] px-1.5 py-0 border-yield-positive/70 bg-yield-positive/10 text-yield-positive gap-1 font-bold"
+                      title={`Current price ${formatCurrency(row.stock.currentPrice)}; 52-week low ${formatCurrency(row.stock.yearLow ?? 0)}. Price flag only, not a guarantee.`}
+                    >
+                      <TrendingUp className="w-3 h-3" />
+                      BUY · within ${BUY_FLAG_MAX_ABOVE_52_WEEK_LOW} of 52-week low
+                    </Badge>
+                  )}
                   {stabilityScore >= 3 ? (
                     <Badge variant="outline" className="text-[14px] px-1.5 py-0 border-emerald-500/50 text-emerald-500 gap-0.5">
                       <ShieldCheck className="w-3 h-3" />

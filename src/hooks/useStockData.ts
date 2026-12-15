@@ -12,8 +12,8 @@ interface FMPQuote {
   price: number;
   changePercentage: number; // stable API field
   change: number;
-  yearHigh: number;
-  yearLow: number;
+  yearHigh?: number;
+  yearLow?: number;
   marketCap: number;
   exchange: string;
   /** Commercial feed: session date of the closing price. */
@@ -80,6 +80,10 @@ function mapQuoteAndDividends(
     dividendHistory,
     currentYield: Math.round(currentYield * 100) / 100,
     priceDate: priceDateOf(quote),
+    yearLow:
+      typeof quote.yearLow === 'number' && Number.isFinite(quote.yearLow) && quote.yearLow > 0
+        ? quote.yearLow
+        : undefined,
   };
 }
 

@@ -13,6 +13,8 @@ export interface Stock {
   currentYield: number;
   /** Date (YYYY-MM-DD) of the price shown; used to skip retired/stale stocks. */
   priceDate?: string;
+  /** Lowest price over the last 52 weeks, when supplied by the data feed. */
+  yearLow?: number;
 }
 
 export interface Portfolio {

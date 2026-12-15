@@ -4,6 +4,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import Papa from 'npm:papaparse@5.7.0';
 import { BodySchema } from './request.ts';
 import { completedSessionDate, decodeEod, eodRowChunks, latestCompletedEod, type EodRow } from './eod.ts';
+import { profileYearLow } from './quote52Week.ts';
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined;
 
@@ -200,7 +201,10 @@ serve(async (req) => {
       const quoteTtl = source === 'personal' ? CACHE_TTL_MS : COMMERCIAL_CACHE_TTL_MS;
       for (const ticker of cleanTickers) {
         const hit = cached?.find((c: any) => c.ticker === ticker);
-        if (hit && hit.quote_data && (now - new Date(hit.cached_at).getTime()) < quoteTtl &&
+        // Backfill the 52-week low on older commercial cache rows. Personal
+        // quotes already carry it and keep their existing five-minute path.
+        const missingYearLow = source === 'commercial' && profileYearLow(hit?.quote_data) === undefined;
+        if (hit && hit.quote_data && !missingYearLow && (now - new Date(hit.cached_at).getTime()) < quoteTtl &&
           (source === 'personal' || hit.quote_data.eodDate === completedDate)) {
           fresh[ticker] = hit.quote_data;
         } else {
@@ -243,12 +247,15 @@ serve(async (req) => {
                   eod = completed;
                 }
                 // Reuse saved company details; never use the profile's live price.
+                // Older cached rows may not have a 52-week low yet, so refresh
+                // the profile once to obtain its trading range as well.
                 let profile: any = cached?.find((c: any) => c.ticker === ticker)?.quote_data;
-                if (!profile?.name || profile.name === ticker) {
+                if (!profile?.name || profile.name === ticker || profileYearLow(profile) === undefined) {
                   const profileRes = await fetch(`${FMP_BASE}/profile?symbol=${encodeURIComponent(ticker)}&apikey=${apiKey}`);
                   if (profileRes.ok) {
                     const pd = await profileRes.json();
-                    profile = Array.isArray(pd) ? pd[0] : pd;
+                    const fetchedProfile = Array.isArray(pd) ? pd[0] : pd;
+                    profile = { ...profile, ...fetchedProfile };
                   }
                 }
                 // Shape the end-of-day record like a live quote so the rest of
@@ -263,6 +270,7 @@ serve(async (req) => {
                   volume: eod.volume,
                   marketCap: profile?.marketCap,
                   exchange: profile?.exchange,
+                  yearLow: profileYearLow(profile),
                   eodDate: eod.date,
                 };
               }
