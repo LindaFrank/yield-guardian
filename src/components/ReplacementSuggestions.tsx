@@ -700,7 +700,7 @@ export function ReplacementSuggestions({
                     <Badge
                       variant="outline"
                       data-testid={`buy-flag-${row.stock.ticker}`}
-                      className="text-[12px] px-1.5 py-0 border-yield-positive/70 bg-yield-positive/10 text-yield-positive gap-1 font-bold"
+                      className="text-[14px] px-2 py-0.5 border-yield-warning/80 bg-yield-warning/25 text-yield-warning gap-1 font-bold"
                       title={`Current price ${formatCurrency(row.stock.currentPrice)}; 52-week low ${formatCurrency(row.stock.yearLow ?? 0)}. Price flag only, not a guarantee.`}
                     >
                       <TrendingUp className="w-3 h-3" />
