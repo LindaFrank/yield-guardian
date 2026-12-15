@@ -1,12 +1,14 @@
 import { useMemo, useRef, useState } from 'react';
-import { ArrowDownRight, ArrowUpRight, Check, Info, Loader2, ShieldCheck } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Check, Info, Loader2, ShieldCheck, TrendingUp } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import { Stock, StockAnalysis } from '@/types/portfolio';
 import { formatCurrency, formatPercentage } from '@/lib/portfolioUtils';
 import { buildConservativePlan, MAX_PLAN_ALTERNATIVES, type ConservativePlan as Plan } from '@/lib/conservativePlan';
+import { BUY_FLAG_MAX_ABOVE_52_WEEK_LOW, isNear52WeekLow, sortBuyFlagFirst } from '@/lib/buyFlag';
 import { usePaidFeatures } from '@/hooks/usePaidFeatures';
 import { cn } from '@/lib/utils';
 
@@ -192,7 +194,7 @@ export function ConservativePlan({
                   <ArrowUpRight className="w-4 h-4" /> Buy
                 </h4>
                 <div className="rounded-lg border-[3px] border-yield-positive/50 divide-y divide-border">
-                  {plan.purchases.map((p) => (
+                  {sortBuyFlagFirst(plan.purchases).map((p) => (
                     <div key={p.stock.ticker} className="flex items-center gap-3 p-3 text-sm" data-testid="plan-purchase-row">
                       <span className="font-mono font-semibold w-16">{mask(p.stock.ticker)}</span>
                       <span className="flex-1">
@@ -200,6 +202,17 @@ export function ConservativePlan({
                         <span className="block text-[12px] text-muted-foreground">
                           Adds {formatCurrency(p.income)} a year in dividends
                         </span>
+                        {isNear52WeekLow(p.stock) && (
+                          <Badge
+                            variant="outline"
+                            data-testid={`plan-buy-flag-${p.stock.ticker}`}
+                            className="mt-1.5 text-[14px] px-2 py-0.5 border-yield-warning/80 bg-yield-warning/25 text-yield-warning gap-1 font-bold"
+                            title={`Current price ${formatCurrency(p.stock.currentPrice)}; 52-week low ${formatCurrency(p.stock.yearLow ?? 0)}. Price flag only, not a guarantee.`}
+                          >
+                            <TrendingUp className="w-3 h-3" />
+                            BUY · within ${BUY_FLAG_MAX_ABOVE_52_WEEK_LOW} of 52-week low
+                          </Badge>
+                        )}
                       </span>
                       <span className="font-mono">{formatCurrency(p.cost)}</span>
                     </div>

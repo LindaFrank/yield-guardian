@@ -50,4 +50,13 @@ describe('52-week-low BUY flag', () => {
     ]);
     expect(rows.map((row) => row.stock.ticker)).toEqual(['HIGH-A', 'FLAG-A', 'HIGH-B', 'FLAG-B']);
   });
+
+  it('puts a flagged purchase first in the Conservative plan\'s Buy list', () => {
+    // The plan lists what it buys in yield order; the flagged one must still come first.
+    const purchases = [
+      { stock: stock('HIGH', 50, 20), shares: 62 },
+      { stock: stock('STWD', 20, 15), shares: 1 },
+    ];
+    expect(sortBuyFlagFirst(purchases).map((p) => p.stock.ticker)).toEqual(['STWD', 'HIGH']);
+  });
 });
