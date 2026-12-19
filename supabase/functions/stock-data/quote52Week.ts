@@ -1,6 +1,8 @@
 type ProfileLike = {
   yearLow?: unknown;
+  yearLowAsOf?: unknown;
   range?: unknown;
+  [key: string]: unknown;
 } | null | undefined;
 
 function positiveNumber(value: unknown): number | undefined {
@@ -25,4 +27,25 @@ export function profileYearLow(profile: ProfileLike): number | undefined {
   }
 
   return undefined;
+}
+
+/** Commercial lows belong to one completed trading date, not to the cache row forever. */
+export function commercialYearLowNeedsRefresh(profile: ProfileLike, completedDate: string): boolean {
+  return profileYearLow(profile) === undefined || profile?.yearLowAsOf !== completedDate;
+}
+
+/** Merge company details without letting an older direct yearLow hide the refreshed range. */
+export function mergeRefreshedProfile(
+  profile: ProfileLike,
+  fetchedProfile: ProfileLike,
+  completedDate: string,
+): Record<string, unknown> {
+  const refreshedYearLow = profileYearLow(fetchedProfile);
+  return {
+    ...profile,
+    ...fetchedProfile,
+    ...(refreshedYearLow !== undefined
+      ? { yearLow: refreshedYearLow, yearLowAsOf: completedDate }
+      : {}),
+  };
 }

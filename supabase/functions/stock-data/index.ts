@@ -4,7 +4,7 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import Papa from 'npm:papaparse@5.7.0';
 import { BodySchema } from './request.ts';
 import { completedSessionDate, decodeEod, eodRowChunks, latestCompletedEod, type EodRow } from './eod.ts';
-import { profileYearLow } from './quote52Week.ts';
+import { commercialYearLowNeedsRefresh, mergeRefreshedProfile, profileYearLow } from './quote52Week.ts';
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void } | undefined;
 
@@ -201,10 +201,11 @@ serve(async (req) => {
       const quoteTtl = source === 'personal' ? CACHE_TTL_MS : COMMERCIAL_CACHE_TTL_MS;
       for (const ticker of cleanTickers) {
         const hit = cached?.find((c: any) => c.ticker === ticker);
-        // Backfill the 52-week low on older commercial cache rows. Personal
-        // quotes already carry it and keep their existing five-minute path.
-        const missingYearLow = source === 'commercial' && profileYearLow(hit?.quote_data) === undefined;
-        if (hit && hit.quote_data && !missingYearLow && (now - new Date(hit.cached_at).getTime()) < quoteTtl &&
+        // Commercial lows roll forward with the 52-week window, so a saved
+        // value is fresh only for the completed session when it was fetched.
+        // Personal quotes already carry it and keep their five-minute path.
+        const staleYearLow = source === 'commercial' && commercialYearLowNeedsRefresh(hit?.quote_data, completedDate);
+        if (hit && hit.quote_data && !staleYearLow && (now - new Date(hit.cached_at).getTime()) < quoteTtl &&
           (source === 'personal' || hit.quote_data.eodDate === completedDate)) {
           fresh[ticker] = hit.quote_data;
         } else {
@@ -246,16 +247,16 @@ serve(async (req) => {
                   if (!completed) return;
                   eod = completed;
                 }
-                // Reuse saved company details; never use the profile's live price.
-                // Older cached rows may not have a 52-week low yet, so refresh
-                // the profile once to obtain its trading range as well.
+                // Reuse saved company details within a session; never use the
+                // profile's live price. Refresh its 52-week range for each new
+                // completed session, and leave it due for retry if that fails.
                 let profile: any = cached?.find((c: any) => c.ticker === ticker)?.quote_data;
-                if (!profile?.name || profile.name === ticker || profileYearLow(profile) === undefined) {
+                if (!profile?.name || profile.name === ticker || commercialYearLowNeedsRefresh(profile, completedDate)) {
                   const profileRes = await fetch(`${FMP_BASE}/profile?symbol=${encodeURIComponent(ticker)}&apikey=${apiKey}`);
                   if (profileRes.ok) {
                     const pd = await profileRes.json();
                     const fetchedProfile = Array.isArray(pd) ? pd[0] : pd;
-                    profile = { ...profile, ...fetchedProfile };
+                    profile = mergeRefreshedProfile(profile, fetchedProfile, completedDate);
                   }
                 }
                 // Shape the end-of-day record like a live quote so the rest of
@@ -271,6 +272,7 @@ serve(async (req) => {
                   marketCap: profile?.marketCap,
                   exchange: profile?.exchange,
                   yearLow: profileYearLow(profile),
+                  yearLowAsOf: profile?.yearLowAsOf,
                   eodDate: eod.date,
                 };
               }

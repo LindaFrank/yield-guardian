@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { profileYearLow } from '../../supabase/functions/stock-data/quote52Week';
+import {
+  commercialYearLowNeedsRefresh,
+  mergeRefreshedProfile,
+  profileYearLow,
+} from '../../supabase/functions/stock-data/quote52Week';
 
 describe('commercial quote 52-week low', () => {
   it('uses a directly supplied 52-week low', () => {
@@ -19,5 +23,36 @@ describe('commercial quote 52-week low', () => {
     expect(profileYearLow(null)).toBeUndefined();
     expect(profileYearLow({ range: 'not available' })).toBeUndefined();
     expect(profileYearLow({ yearLow: 0 })).toBeUndefined();
+  });
+
+  it('refreshes a commercial low saved for an earlier trading date', () => {
+    expect(commercialYearLowNeedsRefresh(
+      { yearLow: 40, yearLowAsOf: '2026-12-17' },
+      '2026-12-18',
+    )).toBe(true);
+    expect(commercialYearLowNeedsRefresh(
+      { yearLow: 42, yearLowAsOf: '2026-12-18' },
+      '2026-12-18',
+    )).toBe(false);
+  });
+
+  it('replaces the old low and records the date of the refreshed profile', () => {
+    const merged = mergeRefreshedProfile(
+      { name: 'Example Corp', yearLow: 40, yearLowAsOf: '2026-12-17' },
+      { range: '42-68' },
+      '2026-12-18',
+    );
+    expect(profileYearLow(merged)).toBe(42);
+    expect(merged.yearLowAsOf).toBe('2026-12-18');
+    expect(merged.name).toBe('Example Corp');
+  });
+
+  it('keeps an unsuccessful refresh due for another attempt', () => {
+    const merged = mergeRefreshedProfile(
+      { yearLow: 40, yearLowAsOf: '2026-12-17' },
+      { range: 'not available' },
+      '2026-12-18',
+    );
+    expect(commercialYearLowNeedsRefresh(merged, '2026-12-18')).toBe(true);
   });
 });
