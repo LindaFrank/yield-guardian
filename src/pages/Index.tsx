@@ -61,6 +61,7 @@ const quickStartPages = [qsg1, qsg2, qsg3, qsg4, qsg5, qsg6, qsg7, qsg8];
 const quickStartImportPages = [qsi1, qsi2, qsi3, qsi4, qsi5, qsi6, qsi7, qsi8, qsi9, qsi10, qsi11];
 import { useStockQuotes, useDividendProtection } from '@/hooks/useStockData';
 import { yieldTargetMatches } from '@/lib/yieldTargetMatches';
+import { readYieldTarget, withYieldTarget } from '@/lib/yieldTargetState';
 import { HIGH_YIELD_CANDIDATES, HIGH_YIELD_CANDIDATE_TICKERS } from '@/data/highYieldCandidates';
 import { feedLabels } from '@/lib/feedLabels';
 import { useUserTickers, useUserStocksWithShares, useAddTicker, useRemoveTicker, useUpdateShares, type UserStockEntry } from '@/hooks/usePortfolio';
@@ -88,6 +89,7 @@ const Index = () => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const { data: savedTickers, isLoading: tickersLoading } = useUserTickers();
   const addTicker = useAddTicker();
@@ -127,7 +129,10 @@ const Index = () => {
 
 
   const [stocks, setStocks] = useState<Stock[]>([]);
-  const [targetYield, setTargetYield] = useState(5.0);
+  const targetYield = readYieldTarget(searchParams);
+  const setTargetYield = (value: number) => {
+    setSearchParams((current) => withYieldTarget(current, value), { replace: true });
+  };
   const [selectedUnderperformer, setSelectedUnderperformer] = useState<Stock | null>(null);
   const [addStockOpen, setAddStockOpen] = useState(false);
   const [findStocksStep, setFindStocksStep] = useState(3);
@@ -163,7 +168,6 @@ const Index = () => {
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [actionBarScrolled, setActionBarScrolled] = useState(false);
 
-  const [searchParams, setSearchParams] = useSearchParams();
 
 
   // Σ IncomeDelta_Y across underperformers (keyed by ticker, last-known per stock)
