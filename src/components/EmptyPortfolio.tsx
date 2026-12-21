@@ -1,6 +1,6 @@
 import { Fragment, useState, useMemo, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
-import { TrendingUp, ChevronRight, Check, Hash, Loader2 } from 'lucide-react';
+import { TrendingUp, Check, Hash, Loader2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -354,6 +354,19 @@ export function EmptyPortfolio({ onSelectStocks, onSetYield, onAddStock, current
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-mono font-semibold">{stock.ticker}</span>
+                            {isChecked && (
+                              <Button
+                                size="sm"
+                                className="h-auto min-h-8 px-2 py-1 text-xs"
+                                aria-label={`Enter Number of Shares for ${stock.ticker}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleProceedToShares();
+                                }}
+                              >
+                                # of Shares
+                              </Button>
+                            )}
                             <span className="text-xs text-muted-foreground px-1.5 py-0.5 rounded bg-secondary">
                               {stock.sector}
                             </span>
@@ -410,11 +423,6 @@ export function EmptyPortfolio({ onSelectStocks, onSetYield, onAddStock, current
             )}
             <Button variant="outline" onClick={onSetYield}>Adjust Yield</Button>
             <Button variant="outline" onClick={onSelectStocks} className="gap-2">Search Other Stocks</Button>
-            {selectedTickers.size > 0 && (
-              <Button className="gap-2" onClick={handleProceedToShares}>
-                Enter Shares for {selectedTickers.size} Stock{selectedTickers.size !== 1 ? 's' : ''} <ChevronRight className="w-4 h-4" />
-              </Button>
-            )}
           </div>
         </div>
       )}

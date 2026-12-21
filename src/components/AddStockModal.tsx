@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Card } from '@/components/ui/card';
-import { Search, Loader2, ChevronRight, Check } from 'lucide-react';
+import { Search, Loader2, Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { MAX_PORTFOLIO_POSITIONS, remainingCapacity } from '@/lib/portfolioLimits';
 import { ownedStocksMessage } from '@/lib/ownedStockMessage';
@@ -232,6 +232,19 @@ export function AddStockModal({ existingTickers, onAddStock, open: controlledOpe
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-mono font-medium">{result.symbol}</span>
+                        {isChecked && (
+                          <Button
+                            size="sm"
+                            className="h-auto min-h-8 px-2 py-1 text-xs"
+                            aria-label={`Enter Number of Shares for ${result.symbol}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleProceedToShares();
+                            }}
+                          >
+                            # of Shares
+                          </Button>
+                        )}
                         <span className="text-xs text-muted-foreground px-2 py-0.5 rounded bg-secondary">
                           {result.stockExchange}
                         </span>
@@ -253,14 +266,6 @@ export function AddStockModal({ existingTickers, onAddStock, open: controlledOpe
               })}
             </div>
 
-            {selected.size > 0 && (
-              <div className="pt-2 border-t border-border/50">
-                <Button className="w-full gap-2" onClick={handleProceedToShares}>
-                  Enter Shares for {selected.size} Stock{selected.size !== 1 ? 's' : ''}
-                  <ChevronRight className="w-4 h-4" />
-                </Button>
-              </div>
-            )}
           </>
         )}
 
