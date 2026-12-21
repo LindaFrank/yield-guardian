@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight, Check, Info, Loader2, ShieldCheck, TrendingUp } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -8,7 +8,9 @@ import { Label } from '@/components/ui/label';
 import { Stock, StockAnalysis } from '@/types/portfolio';
 import { formatCurrency, formatPercentage } from '@/lib/portfolioUtils';
 import { buildConservativePlan, MAX_PLAN_ALTERNATIVES, type ConservativePlan as Plan } from '@/lib/conservativePlan';
-import { BUY_FLAG_MAX_ABOVE_52_WEEK_LOW, isNear52WeekLow, sortBuyFlagFirst } from '@/lib/buyFlag';
+import { BUY_FLAG_MAX_ABOVE_52_WEEK_LOW, isNear52WeekLow } from '@/lib/buyFlag';
+import { sortProtectionFirst, protectionStatus } from '@/lib/dividendProtection';
+import { ProtectionHeading, ProtectionFigures, DividendRiskCaveat, ProtectionCheatSheet } from '@/components/DividendProtection';
 import { usePaidFeatures } from '@/hooks/usePaidFeatures';
 import { cn } from '@/lib/utils';
 
@@ -110,6 +112,8 @@ export function ConservativePlan({
               portfolio. Some underperformers may be left untouched.
             </DialogDescription>
           </DialogHeader>
+          <ProtectionCheatSheet />
+          <p className="text-xs text-muted-foreground">This plan minimizes shares sold to reach an income target; it may buy risk-group alternatives. The return checks describe history, not the future value of this plan.</p>
 
           <div className="flex items-center justify-between gap-3 p-3 rounded-lg bg-secondary/30 border-[3px] border-muted-foreground/40">
             <div>
@@ -194,7 +198,9 @@ export function ConservativePlan({
                   <ArrowUpRight className="w-4 h-4" /> Buy
                 </h4>
                 <div className="rounded-lg border-[3px] border-yield-positive/50 divide-y divide-border">
-                  {sortBuyFlagFirst(plan.purchases).map((p) => (
+                  {sortProtectionFirst(plan.purchases).map((p, idx, rows) => (
+                    <Fragment key={p.stock.ticker}>
+                    {(idx === 0 || (protectionStatus(p.stock) === 'steadier') !== (protectionStatus(rows[idx - 1].stock) === 'steadier')) && <ProtectionHeading status={protectionStatus(p.stock)} />}
                     <div key={p.stock.ticker} className="flex items-center gap-3 p-3 text-sm" data-testid="plan-purchase-row">
                       <span className="font-mono font-semibold w-16">{mask(p.stock.ticker)}</span>
                       <span className="flex-1">
@@ -210,12 +216,14 @@ export function ConservativePlan({
                             title={`Current price ${formatCurrency(p.stock.currentPrice)}; 52-week low ${formatCurrency(p.stock.yearLow ?? 0)}. Price flag only, not a guarantee.`}
                           >
                             <TrendingUp className="w-3 h-3" />
-                            BUY · within ${BUY_FLAG_MAX_ABOVE_52_WEEK_LOW} of 52-week low
+                            Near 52-week low · within ${BUY_FLAG_MAX_ABOVE_52_WEEK_LOW}
                           </Badge>
                         )}
+                        <ProtectionFigures stock={p.stock} />
                       </span>
                       <span className="font-mono">{formatCurrency(p.cost)}</span>
                     </div>
+                    </Fragment>
                   ))}
                 </div>
               </div>
@@ -252,6 +260,7 @@ export function ConservativePlan({
                 Figures use current prices and dividend rates, which can change. Updating applies this plan to your
                 portfolio in Yield Guardian only — it does not place trades with your broker.
               </p>
+              <DividendRiskCaveat />
 
               {isPaid ? (
                 <Button

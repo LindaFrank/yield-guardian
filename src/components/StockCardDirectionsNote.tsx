@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { StickyNote, ArrowRight, Check } from 'lucide-react';
 import { formatCurrency, formatPercentage } from '@/lib/portfolioUtils';
 import { cn } from '@/lib/utils';
+import { DividendRiskCaveat, ProtectionFigures } from '@/components/DividendProtection';
 
 interface StockCardDirectionsNoteProps {
   underperformer: Stock;
@@ -103,6 +104,8 @@ export function StockCardDirectionsNote({
               </span>
             </div>
 
+            <ProtectionFigures stock={topCandidate} />
+            <DividendRiskCaveat />
             {onSwap && (
               <Button
                 size="sm"

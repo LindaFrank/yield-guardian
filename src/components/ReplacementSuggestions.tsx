@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { Fragment, useState, useMemo, useEffect } from 'react';
 import { ReplacementCandidate, Stock } from '@/types/portfolio';
 import { formatCurrency, formatPercentage } from '@/lib/portfolioUtils';
 import {
@@ -29,7 +29,10 @@ import {
   type ChartStockInfo,
 } from '@/components/StockPriceChart';
 import { cn } from '@/lib/utils';
-import { BUY_FLAG_MAX_ABOVE_52_WEEK_LOW, isNear52WeekLow, sortBuyFlagFirst } from '@/lib/buyFlag';
+import { BUY_FLAG_MAX_ABOVE_52_WEEK_LOW, isNear52WeekLow } from '@/lib/buyFlag';
+import { sortProtectionFirst, protectionStatus, DIVIDEND_RISK_CAVEAT } from '@/lib/dividendProtection';
+import { ProtectionHeading, ProtectionFigures, DividendRiskCaveat, ProtectionCheatSheet } from '@/components/DividendProtection';
+import { fractionOfYearRemaining } from '@/lib/dividendsThisYear';
 import { toast } from 'sonner';
 
 
@@ -441,12 +444,7 @@ export function ReplacementSuggestions({
                 {/* Side-by-side: rest-of-year dividends, Keep vs Switch */}
                 {(() => {
                   const now = new Date();
-                  const yearEnd = new Date(now.getFullYear(), 11, 31);
-                  const startOfYear = new Date(now.getFullYear(), 0, 1);
-                  const fracRemaining = Math.max(
-                    0,
-                    Math.min(1, (yearEnd.getTime() - now.getTime()) / (yearEnd.getTime() - startOfYear.getTime())),
-                  );
+                  const fracRemaining = fractionOfYearRemaining(now);
                   const keepIncome = result.sharesYSold * removedStock.annualDividend * fracRemaining;
                   const switchIncome = effectiveNewIncome * fracRemaining;
 
@@ -627,6 +625,8 @@ export function ReplacementSuggestions({
       )}
 
       <div className="space-y-3">
+        <ProtectionCheatSheet />
+        {removedStock && <p className="text-xs text-muted-foreground">Smart pick is an income calculation and may include an alternative in the risk group. Review its historical returns before using Instructions to Broker.</p>}
         {isPaid && (
           <p className="text-xs text-muted-foreground">
             Click any small graph to see 6-month price details.
@@ -651,11 +651,13 @@ export function ReplacementSuggestions({
               const yB = (b.stock.annualDividend / b.stock.currentPrice) * 100;
               return yA - yB;
             });
+          } else {
+            baseRows.sort((a, b) => (b.stock.annualDividend / b.stock.currentPrice) - (a.stock.annualDividend / a.stock.currentPrice));
           }
 
-          // The BUY flag changes display order only, never either strategy's math.
-          return sortBuyFlagFirst(baseRows);
-        })().map((row, idx) => {
+          // Historical protection ranks first; proximity to a low never overrides it.
+          return sortProtectionFirst(baseRows);
+        })().map((row, idx, rows) => {
           // Find matching candidate metadata for display badges
           const meta = candidates.find((c) => c.stock.ticker === row.stock.ticker);
           const yieldVal = meta?.yield ?? (row.stock.annualDividend / row.stock.currentPrice) * 100;
@@ -663,12 +665,13 @@ export function ReplacementSuggestions({
           const matchReason = meta?.matchReason;
           const alreadyHeld = meta?.alreadyHeld ?? false;
 
-          // Hide rows where solver picked 0 unless diversification is on,
-          // EXCEPT in conservative mode and for BUY-flagged alternatives,
-          // which stay visible at the top even when they are not the Smart pick.
-          if (displayRows && row.shares === 0 && !diversify && mode !== 'conservative' && !isNear52WeekLow(row.stock)) return null;
+          // Keep every candidate visible, including risk stocks the income solver did not buy.
+          const group = protectionStatus(row.stock) === 'steadier' ? 'steadier' : 'risk';
+          const previousGroup = idx > 0 && protectionStatus(rows[idx - 1].stock) === 'steadier' ? 'steadier' : 'risk';
 
           return (
+            <Fragment key={row.stock.ticker}>
+            {(idx === 0 || group !== previousGroup) && <ProtectionHeading status={group} />}
             <div
               key={row.stock.ticker}
               className={cn(
@@ -704,7 +707,7 @@ export function ReplacementSuggestions({
                       title={`Current price ${formatCurrency(row.stock.currentPrice)}; 52-week low ${formatCurrency(row.stock.yearLow ?? 0)}. Price flag only, not a guarantee.`}
                     >
                       <TrendingUp className="w-3 h-3" />
-                      BUY · within ${BUY_FLAG_MAX_ABOVE_52_WEEK_LOW} of 52-week low
+                      Near 52-week low · within ${BUY_FLAG_MAX_ABOVE_52_WEEK_LOW}
                     </Badge>
                   )}
                   {stabilityScore >= 3 ? (
@@ -745,7 +748,7 @@ export function ReplacementSuggestions({
                             `Execute in your brokerage:\n\n` +
                             `1. Liquidate ${sellShares} shares of ${removedStock.ticker} (${removedStock.name}).\n` +
                             `2. Purchase ${buyN.toLocaleString()} shares of ${row.stock.ticker} (${row.stock.name}).\n\n` +
-                            `Once trades settle, return to Yield Guardian and click "Next" to update your portfolio.`;
+                            `Once trades settle, return to Yield Guardian and click "Next" to update your portfolio.\n\nRisk warning: ${DIVIDEND_RISK_CAVEAT}`;
                           const mailto = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
                           const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
                           const outlookUrl = `https://outlook.live.com/mail/0/deeplink/compose?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
@@ -785,6 +788,7 @@ export function ReplacementSuggestions({
                                 <li>Purchase <span class="mono">${buyN.toLocaleString()}</span> shares of <span class="mono">${row.stock.ticker}</span> (${row.stock.name}).</li>
                               </ol>
                               <p class="note">Once trades settle, return to Yield Guardian and click "Next" to update your portfolio.</p>
+                              <p class="note">Risk warning: ${DIVIDEND_RISK_CAVEAT}</p>
                               </body></html>`);
                             w.document.close();
                             w.focus();
@@ -854,6 +858,7 @@ export function ReplacementSuggestions({
                                       </span>
                                     </li>
                                   </ol>
+                                  <ProtectionFigures stock={row.stock} />
                                   <p className="text-[11px] italic opacity-80 pt-1 border-t border-yellow-500/40">
                                     Once your brokerage trades settle, click "Next" to update your portfolio here.
                                   </p>
@@ -879,6 +884,7 @@ export function ReplacementSuggestions({
                                       Email
                                     </Button>
                                   </div>
+                                  <DividendRiskCaveat />
                                 </div>
                               </PopoverContent>
                             </Popover>
@@ -1002,6 +1008,7 @@ export function ReplacementSuggestions({
                     </div>
                   );
                 })()}
+                <ProtectionFigures stock={row.stock} />
               </div>
 
               {editingTickers.includes(row.stock.ticker) ? (
@@ -1055,8 +1062,10 @@ export function ReplacementSuggestions({
               ) : null}
 
             </div>
+            </Fragment>
           );
         })}
+        <DividendRiskCaveat />
       </div>
 
       {editingTickers.length > 0 && (

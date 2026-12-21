@@ -31,4 +31,7 @@ describe('dividends this year', () => {
   it('bought today is zero with no shares', () => {
     expect(restOfYearIfBoughtToday([stock], {}, now)).toBe(0);
   });
+  it('counts December 31 in the shared rest-of-year estimate', () => {
+    expect(restOfYearIfBoughtToday([stock], { AAA: 10 }, new Date(2026, 11, 31))).toBeCloseTo(0.1, 6);
+  });
 });

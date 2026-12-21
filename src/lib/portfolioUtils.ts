@@ -1,6 +1,6 @@
 import { Stock, StockAnalysis, StabilityStatus, ReplacementCandidate } from '@/types/portfolio';
 import { isEligibleAlternative } from './alternativeSafeguards';
-import { compareBuyFlagFirst } from './buyFlag';
+import { compareProtectionFirst, protectionStatus } from './dividendProtection';
 
 export function calculateDividendYield(stock: Stock): number {
   return (stock.annualDividend / stock.currentPrice) * 100;
@@ -154,11 +154,10 @@ export function suggestReplacements(
         alreadyHeld,
       };
     })
-    // BUY-flagged stocks come first so a qualifying candidate is not cut from
-    // the five fresh picks. Then prefer new tickers and order by yield.
+    // Protection first, then prefer new tickers and order by yield.
     .sort((a, b) => {
-      const buyFlagOrder = compareBuyFlagFirst(a.stock, b.stock);
-      if (buyFlagOrder !== 0) return buyFlagOrder;
+      const protectionOrder = compareProtectionFirst(a.stock, b.stock);
+      if (protectionOrder !== 0) return protectionOrder;
       if (!!a.alreadyHeld !== !!b.alreadyHeld) return a.alreadyHeld ? 1 : -1;
       return b.yield - a.yield;
     });
@@ -166,9 +165,14 @@ export function suggestReplacements(
   // Take top 5 fresh picks (diversification preferred), then append all
   // viable already-held tickers so the user can still choose "add more of
   // what I own" — e.g. ARCC stays selectable even when 5 fresh picks exist.
-  const fresh = vettedCandidates.filter((c) => !c.alreadyHeld).slice(0, 5);
+  const freshCandidates = vettedCandidates.filter((c) => !c.alreadyHeld);
+  // Preserve a visible warning group instead of hiding all risk candidates behind five steady picks.
+  const fresh = [
+    ...freshCandidates.filter(c => protectionStatus(c.stock) === 'steadier').slice(0, 5),
+    ...freshCandidates.filter(c => protectionStatus(c.stock) !== 'steadier').slice(0, 5),
+  ];
   const held = vettedCandidates.filter((c) => c.alreadyHeld);
-  return [...fresh, ...held];
+  return [...fresh, ...held].sort((a, b) => compareProtectionFirst(a.stock, b.stock));
 }
 
 export function formatCurrency(value: number): string {

@@ -15,6 +15,8 @@ export interface Stock {
   priceDate?: string;
   /** Lowest price over the last 52 weeks, when supplied by the data feed. */
   yearLow?: number;
+  /** Historical return screening; absent means not verified, not safe. */
+  protection?: import('@/lib/dividendProtection').DividendProtection;
 }
 
 export interface Portfolio {

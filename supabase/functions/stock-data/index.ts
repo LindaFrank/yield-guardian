@@ -349,7 +349,7 @@ serve(async (req) => {
       });
     }
 
-    if (action === 'history') {
+    if (action === 'history' || action === 'protection-history') {
       const { data: cached } = await sb
         .from('stock_cache')
         .select('ticker, history_data, history_cached_at')
@@ -360,7 +360,9 @@ serve(async (req) => {
       const toDate = source === 'commercial'
         ? completedSessionDate(new Date(now))
         : new Date(now).toISOString().slice(0, 10);
-      const fromMs = new Date(`${toDate}T12:00:00Z`).getTime() - 185 * 24 * 60 * 60 * 1000;
+      // Keep existing six-month charts; the separate protection request needs a full year plus holiday padding.
+      const protectionHistory = action === 'protection-history';
+      const fromMs = new Date(`${toDate}T12:00:00Z`).getTime() - (protectionHistory ? 380 : 185) * 24 * 60 * 60 * 1000;
       const fromDate = new Date(fromMs).toISOString().slice(0, 10);
 
       const results: Record<string, Array<{ date: string; close: number }>> = {};
@@ -372,9 +374,10 @@ serve(async (req) => {
           hit &&
           Array.isArray(hit.history_data) &&
           hit.history_data.length > 0 &&
+          (!protectionHistory || hit.history_data.some((p: any) => p.date <= new Date(new Date(`${toDate}T12:00:00Z`).getTime() - 370 * 86400000).toISOString().slice(0, 10))) &&
           (now - new Date(hit.history_cached_at ?? 0).getTime()) < HISTORY_CACHE_TTL_MS
         ) {
-          results[ticker] = hit.history_data as Array<{ date: string; close: number }>;
+          results[ticker] = hit.history_data.filter((p: any) => p.date >= fromDate && p.date <= toDate) as Array<{ date: string; close: number }>;
         } else {
           stale.push(ticker);
         }

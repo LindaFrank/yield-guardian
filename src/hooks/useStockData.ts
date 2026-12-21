@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { LIVE_STOCK_DATA_ENABLED } from '@/lib/featureFlags';
 import type { FeedSource } from '@/lib/feedLabels';
 import type { PricePoint } from '@/lib/priceHistory';
 import { Stock, DividendPayment } from '@/types/portfolio';
+import { checkDividendProtection } from '@/lib/dividendProtection';
 
 interface FMPQuote {
   symbol: string;
@@ -147,4 +148,26 @@ export function useStockHistory(tickers: string[], enabled = true) {
     enabled: enabled && sortedKey.length > 0,
     staleTime: 60 * 60 * 1000, // 1 hour client cache (daily closing prices)
   });
+}
+
+/** Independent of quote refresh: one year of daily closes, cached for one hour. */
+export function useDividendProtection(stocks: Stock[]) {
+  const sortedKey = [...new Set(stocks.map(s => s.ticker))].sort().join(',');
+  const query = useQuery({
+    queryKey: ['stock-protection-history-12m', sortedKey],
+    queryFn: async (): Promise<Record<string, PricePoint[]>> => {
+      const tickers = sortedKey.split(',');
+      const results: Record<string, PricePoint[]> = {};
+      // A full portfolio plus the market pool can exceed the function's 100-symbol request bound.
+      for (let offset = 0; offset < tickers.length; offset += 100) {
+        const { data } = await callStockFunction('protection-history', tickers.slice(offset, offset + 100));
+        Object.assign(results, data ?? {});
+      }
+      return results;
+    },
+    enabled: sortedKey.length > 0,
+    staleTime: 60 * 60 * 1000,
+  });
+  const protectedStocks = useMemo(() => stocks.map(stock => ({ ...stock, protection: checkDividendProtection(stock, query.data?.[stock.ticker]) })), [stocks, query.data]);
+  return { ...query, stocks: protectedStocks };
 }

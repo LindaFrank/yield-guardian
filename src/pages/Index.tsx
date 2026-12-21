@@ -59,7 +59,7 @@ import qsi11 from '@/assets/quick-start-import-v3-11.jpg.asset.json';
 
 const quickStartPages = [qsg1, qsg2, qsg3, qsg4, qsg5, qsg6, qsg7, qsg8];
 const quickStartImportPages = [qsi1, qsi2, qsi3, qsi4, qsi5, qsi6, qsi7, qsi8, qsi9, qsi10, qsi11];
-import { useStockQuotes } from '@/hooks/useStockData';
+import { useStockQuotes, useDividendProtection } from '@/hooks/useStockData';
 import { yieldTargetMatches } from '@/lib/yieldTargetMatches';
 import { HIGH_YIELD_CANDIDATES, HIGH_YIELD_CANDIDATE_TICKERS } from '@/data/highYieldCandidates';
 import { feedLabels } from '@/lib/feedLabels';
@@ -181,6 +181,8 @@ const Index = () => {
 
   // Fetch live quotes for candidate alternative stocks
   const { data: liveCandidates } = useStockQuotes(candidateTickers);
+  const protectionPool = useMemo(() => [...(liveCandidates ?? []), ...(liveStocks ?? [])], [liveCandidates, liveStocks]);
+  const { stocks: protectedCandidates } = useDividendProtection(protectionPool);
 
   // What the app may say about its prices depends on which feed answered.
   const labels = feedLabels(feed);
@@ -370,14 +372,14 @@ const Index = () => {
 
   // Build a live market stocks pool for alternative suggestions
   const liveMarketStocks = useMemo(() => {
-    if (!liveCandidates || liveCandidates.length === 0) return [];
-    return liveCandidates.map((live) => {
+    if (protectedCandidates.length === 0) return [];
+    return protectedCandidates.map((live) => {
       return {
         ...live,
         sector: live.sector || sectorFor(live.ticker) || 'Unknown',
       };
     });
-  }, [liveCandidates]);
+  }, [protectedCandidates]);
 
   // Build default candidate list from either live or mock data
   const candidatePool = useMemo(() => {
