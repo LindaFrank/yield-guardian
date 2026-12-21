@@ -1,22 +1,26 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
+import { Fragment, useState, useMemo, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { TrendingUp, ChevronRight, Check, Hash, Loader2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Badge } from '@/components/ui/badge';
 import { Stock } from '@/types/portfolio';
 import { marketStocks } from '@/data/mockData';
 import { HIGH_YIELD_CANDIDATES, HIGH_YIELD_CANDIDATE_TICKERS } from '@/data/highYieldCandidates';
 import { isEligibleAlternative } from '@/lib/alternativeSafeguards';
 import { ImportStocksModal } from '@/components/ImportStocksModal';
-import { useStockQuotes, useStockHistory } from '@/hooks/useStockData';
+import { useStockQuotes, useStockHistory, useDividendProtection } from '@/hooks/useStockData';
 import { feedLabels } from '@/lib/feedLabels';
 import { useNavigate } from 'react-router-dom';
 import { checkDividendStability } from '@/lib/portfolioUtils';
 import { allocateBudget, sortForBudgetMode, BudgetMode } from '@/lib/budgetAllocator';
 import { computeCashLeftover } from '@/lib/cashLeftover';
 import { BudgetPlannerCard } from '@/components/BudgetPlannerCard';
+import { DividendRiskCaveat, ProtectionCheatSheet, ProtectionFigures, ProtectionHeading } from '@/components/DividendProtection';
+import { protectionStatus } from '@/lib/dividendProtection';
+import { BUY_FLAG_MAX_ABOVE_52_WEEK_LOW, isNear52WeekLow } from '@/lib/buyFlag';
 import {
   StockSparklineButton,
   StockHistoryDialog,
@@ -108,7 +112,7 @@ export function EmptyPortfolio({ onSelectStocks, onSetYield, onAddStock, current
   const listMode: BudgetMode = hasBudget ? budgetMode : 'even';
   const closestFirst = listMode === 'conservative';
 
-  const matchingStocks = useMemo(() => {
+  const eligibleStocks = useMemo(() => {
     const stocksToUse = marketStocks.map((mock) => {
       const live = liveStocks?.find((l) => l.ticker === mock.ticker);
       if (live && live.currentPrice > 0) {
@@ -124,12 +128,17 @@ export function EmptyPortfolio({ onSelectStocks, onSetYield, onAddStock, current
         stocksToUse.push({ ...live, sector: live.sector || c.sector, computedYield: live.currentYield } as EnrichedStock);
       }
     });
-    const eligible = stocksToUse
+    return stocksToUse
       .filter((s) => s.computedYield >= localYield)
       .filter((s) => isEligibleAlternative(s))
       .filter((s) => checkDividendStability(s, 2, localYield).status === 'stable');
-    return sortForBudgetMode(eligible, listMode, localYield);
-  }, [localYield, liveStocks, listMode]);
+  }, [localYield, liveStocks]);
+
+  const { stocks: protectedStocks, isLoading: protectionLoading } = useDividendProtection(eligibleStocks);
+  const matchingStocks = useMemo(
+    () => sortForBudgetMode(protectedStocks, listMode, localYield),
+    [protectedStocks, listMode, localYield],
+  );
 
   const matchingTickers = useMemo(
     () => matchingStocks.map((s) => s.ticker),
@@ -297,8 +306,11 @@ export function EmptyPortfolio({ onSelectStocks, onSetYield, onAddStock, current
             </p>
             {!livePricesLoading && matchingStocks.length > 0 && closestFirst && (
               <p className="text-xs text-muted-foreground" data-testid="closest-first-note">
-                Conservative: listed with the yields closest to your {localYield.toFixed(1)}% target first.
+                Conservative: steadier stocks first, then yields closest to your {localYield.toFixed(1)}% target within each group.
               </p>
+            )}
+            {!livePricesLoading && protectionLoading && matchingStocks.length > 0 && (
+              <p className="text-xs text-muted-foreground">Checking six- and twelve-month total returns…</p>
             )}
             {!livePricesLoading && matchingStocks.length > 0 && (
               <p className="text-xs text-muted-foreground">
@@ -317,53 +329,78 @@ export function EmptyPortfolio({ onSelectStocks, onSetYield, onAddStock, current
             </Card>
           ) : (
             <div className="grid sm:grid-cols-2 gap-3 max-w-2xl mx-auto">
-              {matchingStocks.map((stock) => {
+              {matchingStocks.map((stock, idx, rows) => {
                 const isChecked = selectedTickers.has(stock.ticker);
+                const group = protectionStatus(stock) === 'steadier' ? 'steadier' : 'risk';
+                const previousGroup = idx > 0 && protectionStatus(rows[idx - 1]) === 'steadier' ? 'steadier' : 'risk';
                 return (
-                  <Card
-                    key={stock.ticker}
-                    className={`p-4 border-border/50 cursor-pointer transition-all duration-200 ${
-                      isChecked ? 'bg-primary/5 border-primary/30 ring-1 ring-primary/20' : 'hover:border-primary/30 hover:bg-accent/30'
-                    }`}
-                    onClick={() => toggleTicker(stock.ticker)}
-                  >
-                    <div className="flex items-center gap-3">
-                      <Checkbox
-                        checked={isChecked}
-                        onCheckedChange={() => toggleTicker(stock.ticker)}
-                        onClick={(e) => e.stopPropagation()}
-                        className="shrink-0"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-semibold">{stock.ticker}</span>
-                          <span className="text-xs text-muted-foreground px-1.5 py-0.5 rounded bg-secondary">
-                            {stock.sector}
-                          </span>
+                  <Fragment key={stock.ticker}>
+                    {(idx === 0 || group !== previousGroup) && (
+                      <div className="sm:col-span-2"><ProtectionHeading status={group} /></div>
+                    )}
+                    <Card
+                      className={`p-4 border-border/50 cursor-pointer transition-all duration-200 ${
+                        isChecked ? 'bg-primary/5 border-primary/30 ring-1 ring-primary/20' : 'hover:border-primary/30 hover:bg-accent/30'
+                      }`}
+                      onClick={() => toggleTicker(stock.ticker)}
+                    >
+                      <div className="flex items-center gap-3">
+                        <Checkbox
+                          checked={isChecked}
+                          onCheckedChange={() => toggleTicker(stock.ticker)}
+                          onClick={(e) => e.stopPropagation()}
+                          className="shrink-0"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-mono font-semibold">{stock.ticker}</span>
+                            <span className="text-xs text-muted-foreground px-1.5 py-0.5 rounded bg-secondary">
+                              {stock.sector}
+                            </span>
+                            {isNear52WeekLow(stock) && (
+                              <Badge
+                                variant="outline"
+                                data-testid={`buy-flag-${stock.ticker}`}
+                                className="text-[11px] px-2 py-0.5 border-yield-warning/80 bg-yield-warning/25 text-yield-warning gap-1 font-bold"
+                                title={`Current price $${stock.currentPrice.toFixed(2)}; 52-week low $${(stock.yearLow ?? 0).toFixed(2)}. Price flag only, not a guarantee.`}
+                              >
+                                <TrendingUp className="w-3 h-3" />
+                                Near 52-week low · within ${BUY_FLAG_MAX_ABOVE_52_WEEK_LOW}
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-sm text-muted-foreground mt-0.5 line-clamp-1">{stock.name}</p>
+                          <p className="text-sm font-medium text-primary mt-1">
+                            {stock.computedYield.toFixed(2)}% yield · ${stock.currentPrice.toFixed(2)}
+                          </p>
                         </div>
-                        <p className="text-sm text-muted-foreground mt-0.5 line-clamp-1">{stock.name}</p>
-                        <p className="text-sm font-medium text-primary mt-1">
-                          {stock.computedYield.toFixed(2)}% yield · ${stock.currentPrice.toFixed(2)}
-                        </p>
+                        <StockSparklineButton
+                          ticker={stock.ticker}
+                          points={historyMap?.[stock.ticker]}
+                          isLoading={historyLoading}
+                          onClick={() =>
+                            setChartStock({
+                              ticker: stock.ticker,
+                              name: stock.name,
+                              currentPrice: stock.currentPrice,
+                              yieldPct: stock.computedYield,
+                            })
+                          }
+                          className="w-[72px] h-8 sm:w-[80px] sm:h-9"
+                        />
                       </div>
-                      <StockSparklineButton
-                        ticker={stock.ticker}
-                        points={historyMap?.[stock.ticker]}
-                        isLoading={historyLoading}
-                        onClick={() =>
-                          setChartStock({
-                            ticker: stock.ticker,
-                            name: stock.name,
-                            currentPrice: stock.currentPrice,
-                            yieldPct: stock.computedYield,
-                          })
-                        }
-                        className="w-[72px] h-8 sm:w-[80px] sm:h-9"
-                      />
-                    </div>
-                  </Card>
+                      <ProtectionFigures stock={stock} />
+                    </Card>
+                  </Fragment>
                 );
               })}
+            </div>
+          )}
+
+          {matchingStocks.length > 0 && (
+            <div className="max-w-2xl mx-auto space-y-3">
+              <div className="flex justify-center"><ProtectionCheatSheet /></div>
+              <DividendRiskCaveat />
             </div>
           )}
 
@@ -434,10 +471,15 @@ export function EmptyPortfolio({ onSelectStocks, onSetYield, onAddStock, current
                     />
                     <div className="flex-1 min-w-0">
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-mono font-semibold">{stock.ticker}</span>
                         <span className="text-xs text-muted-foreground">${stock.currentPrice.toFixed(2)}</span>
                         <span className="text-xs text-primary font-medium">{stock.computedYield.toFixed(2)}%</span>
+                        {isNear52WeekLow(stock) && (
+                          <Badge variant="outline" className="text-[11px] px-2 py-0.5 border-yield-warning/80 bg-yield-warning/25 text-yield-warning font-bold">
+                            Near 52-week low · within ${BUY_FLAG_MAX_ABOVE_52_WEEK_LOW}
+                          </Badge>
+                        )}
                       </div>
                       <p className="text-xs text-muted-foreground line-clamp-1">{stock.name}</p>
                     </div>
@@ -458,9 +500,10 @@ export function EmptyPortfolio({ onSelectStocks, onSetYield, onAddStock, current
                       {numVal} × ${stock.currentPrice.toFixed(2)} = <span className="text-primary font-medium">${(numVal * stock.currentPrice).toFixed(2)}</span>
                     </p>
                   )}
+                  <ProtectionFigures stock={stock} />
                   {isNotBought && (
                     <p className="text-xs text-muted-foreground mt-2">
-                      Not bought — outside your {effectivePortions} {closestFirst ? 'closest-to-target' : 'highest-yielding'} stock{effectivePortions !== 1 ? 's' : ''}.
+                      Not bought — outside your {effectivePortions} funded stock{effectivePortions !== 1 ? 's' : ''}. Steadier stocks come first, then {closestFirst ? 'closest to target' : 'highest yield'} within each group.
                     </p>
                   )}
                   {isCannotAfford && alloc && (
@@ -472,6 +515,8 @@ export function EmptyPortfolio({ onSelectStocks, onSetYield, onAddStock, current
               );
             })}
           </div>
+
+          {selectedStocks.length > 0 && <DividendRiskCaveat />}
 
           {!hasBudget && submitted && selectedStocks.some((s) => !(parseFloat(sharesMap[s.ticker] || '') > 0)) && (
             <p className="text-sm text-destructive text-center">Please enter a valid number of shares for all stocks.</p>

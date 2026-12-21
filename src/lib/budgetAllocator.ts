@@ -1,3 +1,6 @@
+import { compareProtectionFirst } from './dividendProtection';
+import type { DividendProtection } from './dividendProtection';
+
 export type BudgetMode = 'even' | 'aggressive' | 'conservative';
 
 export type AllocationStatus = 'bought' | 'cannot_afford' | 'not_bought';
@@ -6,6 +9,7 @@ export interface BudgetStockInput {
   ticker: string;
   currentPrice: number;
   computedYield: number;
+  protection?: DividendProtection;
 }
 
 export interface StockAllocation {
@@ -30,15 +34,18 @@ function roundCents(value: number): number {
 
 /**
  * Order in which stocks are offered and funded for a budget mode:
+ * steadier historical returns come first; within each protection group,
  * conservative puts the yields closest to the target first, every other
  * mode puts the highest yields first.
  */
-export function sortForBudgetMode<T extends { currentPrice: number; computedYield: number }>(
+export function sortForBudgetMode<T extends BudgetStockInput>(
   stocks: T[],
   mode: BudgetMode,
   targetYield: number
 ): T[] {
   return [...stocks].sort((a, b) => {
+    const protectionOrder = compareProtectionFirst(a, b);
+    if (protectionOrder !== 0) return protectionOrder;
     if (mode === 'conservative') {
       const da = Math.abs(a.computedYield - targetYield);
       const db = Math.abs(b.computedYield - targetYield);

@@ -55,7 +55,7 @@ export function checkDividendProtection(stock: Stock, points: PricePoint[] | und
 export function protectionStatus(stock: Pick<Stock, 'protection'>): ProtectionStatus {
   return stock.protection?.status ?? 'unverified';
 }
-export function compareProtectionFirst(a: Stock, b: Stock): number {
+export function compareProtectionFirst(a: Pick<Stock, 'protection'>, b: Pick<Stock, 'protection'>): number {
   return Number(protectionStatus(b) === 'steadier') - Number(protectionStatus(a) === 'steadier');
 }
 export function sortProtectionFirst<T extends { stock: Stock }>(rows: T[]): T[] {

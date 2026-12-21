@@ -9,6 +9,12 @@ const FIVE_STOCKS: BudgetStockInput[] = [
   { ticker: 'O', currentPrice: 55, computedYield: 5.5 },
 ];
 
+const protection = (status: 'steadier' | 'risk' | 'unverified'): BudgetStockInput['protection'] => ({
+  status,
+  sixMonth: null,
+  twelveMonth: null,
+});
+
 describe('allocateBudget', () => {
   it('splits $4,500 evenly across 5 stocks into $900 portions, whole shares, and sweeps leftover into highest-yielding affordable stock', () => {
     const result = allocateBudget(FIVE_STOCKS, 4500, 'even', 5, 5.0);
@@ -85,6 +91,31 @@ describe('allocateBudget', () => {
     expect(sortForBudgetMode(FIVE_STOCKS, 'conservative', 5.0).map((s) => s.ticker)).toEqual(['O', 'VZ', 'MO', 'ARCC', 'NLY']);
     expect(sortForBudgetMode([...FIVE_STOCKS].reverse(), 'aggressive', 5.0).map((s) => s.ticker)).toEqual(['NLY', 'ARCC', 'MO', 'VZ', 'O']);
     expect(sortForBudgetMode([...FIVE_STOCKS].reverse(), 'even', 5.0).map((s) => s.ticker)).toEqual(['NLY', 'ARCC', 'MO', 'VZ', 'O']);
+  });
+
+  it('lists steadier stocks before higher-yielding risk and unverified stocks in every budget mode', () => {
+    const stocks: BudgetStockInput[] = [
+      { ticker: 'NLY', currentPrice: 20, computedYield: 12, protection: protection('risk') },
+      { ticker: 'MO', currentPrice: 50, computedYield: 7.5, protection: protection('unverified') },
+      { ticker: 'O', currentPrice: 55, computedYield: 5.5, protection: protection('steadier') },
+    ];
+
+    expect(sortForBudgetMode(stocks, 'aggressive', 5).map((s) => s.ticker)).toEqual(['O', 'NLY', 'MO']);
+    expect(sortForBudgetMode(stocks, 'even', 5).map((s) => s.ticker)).toEqual(['O', 'NLY', 'MO']);
+    expect(sortForBudgetMode(stocks, 'conservative', 5).map((s) => s.ticker)).toEqual(['O', 'MO', 'NLY']);
+  });
+
+  it('funds a steadier selection before a risk selection that is closer to the Conservative target', () => {
+    const stocks: BudgetStockInput[] = [
+      { ticker: 'NLY', currentPrice: 20, computedYield: 5, protection: protection('risk') },
+      { ticker: 'O', currentPrice: 55, computedYield: 5.5, protection: protection('steadier') },
+      { ticker: 'VZ', currentPrice: 40, computedYield: 6, protection: protection('unverified') },
+    ];
+    const result = allocateBudget(stocks, 4500, 'conservative', 1, 5);
+
+    expect(result.allocations['O']?.status).toBe('bought');
+    expect(result.allocations['NLY']?.status).toBe('not_bought');
+    expect(result.allocations['VZ']?.status).toBe('not_bought');
   });
 
   it('Conservative with 3 portions for 5 stocks funds the 3 closest to the target, not the 3 highest yielders', () => {

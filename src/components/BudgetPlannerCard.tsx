@@ -195,7 +195,7 @@ export function BudgetPlannerCard({
             </div>
             {portions < maxPortions && (
               <p className="text-xs text-muted-foreground">
-                Your {portions} {mode === 'conservative' ? 'closest-to-target' : 'highest-yielding'} stock{portions !== 1 ? 's' : ''} receive funding; the remaining {maxPortions - portions} {maxPortions - portions === 1 ? 'is' : 'are'} marked Not bought.
+                Steadier stocks receive funding first, then {mode === 'conservative' ? 'closest-to-target yields' : 'highest yields'} within each group. The remaining {maxPortions - portions} {maxPortions - portions === 1 ? 'is' : 'are'} marked Not bought.
               </p>
             )}
           </div>

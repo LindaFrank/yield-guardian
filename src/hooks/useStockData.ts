@@ -151,7 +151,7 @@ export function useStockHistory(tickers: string[], enabled = true) {
 }
 
 /** Independent of quote refresh: one year of daily closes, cached for one hour. */
-export function useDividendProtection(stocks: Stock[]) {
+export function useDividendProtection<T extends Stock>(stocks: T[]) {
   const sortedKey = [...new Set(stocks.map(s => s.ticker))].sort().join(',');
   const query = useQuery({
     queryKey: ['stock-protection-history-12m', sortedKey],
