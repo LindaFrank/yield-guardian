@@ -18,7 +18,7 @@ import { checkDividendStability } from '@/lib/portfolioUtils';
 import { allocateBudget, sortForBudgetMode, BudgetMode } from '@/lib/budgetAllocator';
 import { computeCashLeftover } from '@/lib/cashLeftover';
 import { BudgetPlannerCard } from '@/components/BudgetPlannerCard';
-import { DividendRiskCaveat, ProtectionCheatSheet, ProtectionFigures, ProtectionHeading } from '@/components/DividendProtection';
+import { DividendRiskCaveat, ProtectionFigures, ProtectionHeading } from '@/components/DividendProtection';
 import { protectionStatus } from '@/lib/dividendProtection';
 import { BUY_FLAG_MAX_ABOVE_52_WEEK_LOW, isNear52WeekLow } from '@/lib/buyFlag';
 import {
@@ -412,7 +412,6 @@ export function EmptyPortfolio({ onSelectStocks, onSetYield, onAddStock, current
 
           {matchingStocks.length > 0 && (
             <div className="max-w-2xl mx-auto space-y-3">
-              <div className="flex justify-center"><ProtectionCheatSheet /></div>
               <DividendRiskCaveat />
             </div>
           )}

@@ -10,7 +10,7 @@ import { formatCurrency, formatPercentage } from '@/lib/portfolioUtils';
 import { buildConservativePlan, MAX_PLAN_ALTERNATIVES, type ConservativePlan as Plan } from '@/lib/conservativePlan';
 import { BUY_FLAG_MAX_ABOVE_52_WEEK_LOW, isNear52WeekLow } from '@/lib/buyFlag';
 import { sortProtectionFirst, protectionStatus } from '@/lib/dividendProtection';
-import { ProtectionHeading, ProtectionFigures, DividendRiskCaveat, ProtectionCheatSheet } from '@/components/DividendProtection';
+import { ProtectionHeading, ProtectionFigures, DividendRiskCaveat } from '@/components/DividendProtection';
 import { usePaidFeatures } from '@/hooks/usePaidFeatures';
 import { cn } from '@/lib/utils';
 
@@ -112,7 +112,6 @@ export function ConservativePlan({
               portfolio. Some underperformers may be left untouched.
             </DialogDescription>
           </DialogHeader>
-          <ProtectionCheatSheet />
           <p className="text-xs text-muted-foreground">This plan minimizes shares sold to reach an income target; it may buy risk-group alternatives. The return checks describe history, not the future value of this plan.</p>
 
           <div className="flex items-center justify-between gap-3 p-3 rounded-lg bg-secondary/30 border-[3px] border-muted-foreground/40">

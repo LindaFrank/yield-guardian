@@ -31,7 +31,7 @@ import {
 import { cn } from '@/lib/utils';
 import { BUY_FLAG_MAX_ABOVE_52_WEEK_LOW, isNear52WeekLow } from '@/lib/buyFlag';
 import { sortProtectionFirst, protectionStatus, DIVIDEND_RISK_CAVEAT } from '@/lib/dividendProtection';
-import { ProtectionHeading, ProtectionFigures, DividendRiskCaveat, ProtectionCheatSheet } from '@/components/DividendProtection';
+import { ProtectionHeading, ProtectionFigures, DividendRiskCaveat } from '@/components/DividendProtection';
 import { fractionOfYearRemaining } from '@/lib/dividendsThisYear';
 import { toast } from 'sonner';
 
@@ -625,7 +625,6 @@ export function ReplacementSuggestions({
       )}
 
       <div className="space-y-3">
-        <ProtectionCheatSheet />
         {removedStock && <p className="text-xs text-muted-foreground">Smart pick is an income calculation and may include an alternative in the risk group. Review its historical returns before using Instructions to Broker.</p>}
         {isPaid && (
           <p className="text-xs text-muted-foreground">
